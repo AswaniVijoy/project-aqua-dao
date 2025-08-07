@@ -250,9 +250,11 @@ const DAOActivityPanel = ({
   className = '' 
 }) => {
   const [showModal, setShowModal] = useState(false);
+  const [title, setTitle] =useState('');
   const [amount, setAmount] = useState('');
   const [plant, setPlant] = useState('');
-const [fish, setFish] = useState('');
+  const [fishType, setFishType] = useState('');
+  const [noOfFish,setNoOfFish]=useState('');
   const [error, setError] = useState('');
   const activeProposals = proposals.filter(p => p.status === 'active');
   const otherProposals = proposals.filter(p => p.status !== 'active');
@@ -298,16 +300,27 @@ const [fish, setFish] = useState('');
                   setError('Enter an amount greater than 0');
                   return;
                 }
-            
+                setTitle('');
                 setAmount('');
                 setPlant('');
-                setFish('');
+                setFishType('');
+                setNoOfFish('')
                 setError('');
                 
                 setShowModal(false);
               }}
               className="space-y-4"
             >
+              <div>
+                <label className="block text-sm font-medium mb-1">Title</label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                  required
+                />
+              </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Amout (In INR)</label>
                 <input
@@ -338,15 +351,26 @@ const [fish, setFish] = useState('');
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Fish</label>
+                <label className="block text-sm font-medium mb-1">Fish Type</label>
                 <input
                   type="text"
-                  value={fish}
-                  onChange={(e) => setFish(e.target.value)}
+                  value={fishType}
+                  onChange={(e) => setFishType(e.target.value)}
                   className="w-full border rounded px-3 py-2"
                   required
                 />
               </div>
+              <div>
+                <label className="block text-sm font-medium mb-1"> Number of Fish</label>
+                <input
+                  type="number"
+                  value={noOfFish}
+                  onChange={(e) =>setNoOfFish(e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                  required
+                />
+              </div>
+             
               
               <div className="flex justify-end gap-2">
                 <button
