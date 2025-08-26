@@ -38,6 +38,9 @@ import {
 // App.css remains for any custom styles
 import "./Dashboard.css";
 
+
+
+
 const Navigation = ({
   activeTab,
   setActiveTab,
@@ -45,6 +48,8 @@ const Navigation = ({
   onReconnect,
   isMobileMenuOpen,
   setIsMobileMenuOpen,
+  connectWallet,
+  currentAccount,
 }) => {
   const navigate = useNavigate();
 
@@ -96,6 +101,21 @@ const Navigation = ({
           >
             <UserPlus size={16} />
             <span>Signup</span>
+          </button>
+        </div>
+
+        {/* Connect Wallet */}
+        <div className="px-4 mt-4">
+          <button
+            className="w-full flex items-center justify-center space-x-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-semibold rounded-lg shadow transition duration-300"
+            onClick={connectWallet}
+          >
+            <UserPlus size={16} />
+            <span>
+        {currentAccount
+          ? `${currentAccount.slice(0, 6)}...${currentAccount.slice(-4)}`
+          : "Connect to MetaMask"}
+      </span>
           </button>
         </div>
 
@@ -250,6 +270,49 @@ function Dashboard() {
   const [activeTab, setActiveTab] = useState("overview");
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [selectedUnit, setSelectedUnit] = useState("unit-1");
+  const [currentAccount, setCurrentAccount] = useState("");
+
+   // Wallet connect
+   const connectWallet = async () => {
+    if (!window.ethereum) {
+      alert("Please install MetaMask!");
+      return;
+    }
+    try {
+      const accounts = await window.ethereum.request({
+        method: "eth_requestAccounts",
+      });
+      setCurrentAccount(accounts[0]);
+    } catch (error) {
+      console.log("Error connecting wallet:", error);
+    }
+  };
+
+  const checkIfWalletConnected = async () => {
+    if (!window.ethereum) return;
+    try {
+      const accounts = await window.ethereum.request({
+        method: "eth_accounts",
+      });
+      if (accounts.length) {
+        setCurrentAccount(accounts[0]);
+      }
+    } catch (error) {
+      console.log("Error checking wallet connection:", error);
+    }
+  };
+
+  useEffect(() => {
+    checkIfWalletConnected();
+
+    window.ethereum?.on("accountsChanged", (accounts) => {
+      setCurrentAccount(accounts[0] || "");
+    });
+
+    window.ethereum?.on("chainChanged", () => {
+      window.location.reload();
+    });
+  }, []);
 
   // User role (in real app, this would come from authentication)
   const [userRole] = useState(mockUserRoles.contributor);
@@ -345,6 +408,8 @@ function Dashboard() {
         onReconnect={reconnect}
         isMobileMenuOpen={isMobileMenuOpen}
         setIsMobileMenuOpen={setIsMobileMenuOpen}
+        connectWallet={connectWallet}
+        currentAccount={currentAccount}
       />
 
       {/* Main Content */}
