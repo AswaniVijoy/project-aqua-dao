@@ -272,6 +272,7 @@ function Dashboard() {
   const [selectedUnit, setSelectedUnit] = useState("unit-1");
   const [currentAccount, setCurrentAccount] = useState("");
 
+  const navigate= useNavigate();
    // Wallet connect
    const connectWallet = async () => {
     if (!window.ethereum) {
@@ -283,6 +284,8 @@ function Dashboard() {
         method: "eth_requestAccounts",
       });
       setCurrentAccount(accounts[0]);
+
+      navigate("/login");
     } catch (error) {
       console.log("Error connecting wallet:", error);
     }
@@ -307,6 +310,10 @@ function Dashboard() {
 
     window.ethereum?.on("accountsChanged", (accounts) => {
       setCurrentAccount(accounts[0] || "");
+
+      // redirect if Account Changes 
+      if (accounts[0]) 
+        navigate("/login", { state: { wallet: accounts[0] } });
     });
 
     window.ethereum?.on("chainChanged", () => {
