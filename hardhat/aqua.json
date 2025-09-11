@@ -1,0 +1,22 @@
+[
+{
+  "name": "Aquaponics Unit #1",
+  "description": "10 unit farming.",
+  "image": "https://amaranth-bold-basilisk-287.mypinata.cloud/ipfs/bafkreicklmgmkg3spjfpsm4wzwhym6ktxvqzlsrvxxz2owumnblwrthka4",
+  "attributes": [
+    { "trait_type": "Fish Type", "value": "Tilapia" },
+    { "trait_type": "Crop Type", "value": "Lettuce" },
+    { "trait_type": "Each share", "value": "100" }
+  ]
+},
+{
+  "name": "Aquaponics Unit #2",
+  "description": "24 unit farming.",
+  "image": "https://amaranth-bold-basilisk-287.mypinata.cloud/ipfs/bafybeic5fubzdhfj75tyymxghlcaazn5ainsaail52uyg4qs7dwludi56u": [
+    { "trait_type": "Fish Type", "value": "Tilapia" },
+    { "trait_type": "Crop Type", "value": "Spinatch" },
+    { "trait_type": "Each share", "value": "100" }
+  ]
+}
+
+]
