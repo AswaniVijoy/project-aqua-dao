@@ -249,6 +249,13 @@ const DAOActivityPanel = ({
   onVote = () => {},
   className = '' 
 }) => {
+  const [showModal, setShowModal] = useState(false);
+  const [title, setTitle] =useState('');
+  const [amount, setAmount] = useState('');
+  const [plant, setPlant] = useState('');
+  const [fishType, setFishType] = useState('');
+  const [noOfFish,setNoOfFish]=useState('');
+  const [error, setError] = useState('');
   const activeProposals = proposals.filter(p => p.status === 'active');
   const otherProposals = proposals.filter(p => p.status !== 'active');
 
@@ -260,8 +267,130 @@ const DAOActivityPanel = ({
           <Vote className="mr-2 text-dao-600" size={24} />
           DAO Governance
         </h2>
+
+        <div className="flex items-center gap-2">
+        <button
+  onClick={() => setShowModal(true)}
+  className="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-medium px-5 py-2 rounded-lg shadow-md hover:from-indigo-600 hover:to-purple-700 transition duration-300"
+>
+  <Vote size={18} className="text-white"  />
+  New Proposal
+</button>
+
         <UserRoleCard role={userRole} />
+
+        </div>
       </div>
+
+       {/* Modal */}
+       {showModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/30">
+          <div className="bg-white rounded-lg shadow-lg p-6 w-full max-w-md relative">
+            <button
+              className="absolute top-2 right-2 text-gray-400 hover:text-gray-600"
+              onClick={() => setShowModal(false)}
+            >
+              ×
+            </button>
+            <h3 className="text-lg font-semibold mb-4">Create New Proposal</h3>
+            <form
+              onSubmit={e => {
+                e.preventDefault();
+                if (Number(amount) <= 0) {
+                  setError('Enter an amount greater than 0');
+                  return;
+                }
+                setTitle('');
+                setAmount('');
+                setPlant('');
+                setFishType('');
+                setNoOfFish('')
+                setError('');
+                
+                setShowModal(false);
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-sm font-medium mb-1">Title</label>
+                <input
+                  type="text"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Amout (In INR)</label>
+                <input
+                  type="number"
+                  value={amount}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setAmount(value);
+                    if (Number(value) > 0) {
+                      setError('');
+                    }
+                  }}
+                  className="w-full border rounded px-3 py-2"
+                  required
+                />
+                 {error && (
+          <p className="text-red-500 text-xs mt-1">{error}</p>
+        )}
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Plant</label>
+                <input
+                  type="text"
+                  value={plant}
+                  onChange={(e) => setPlant(e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1">Fish Type</label>
+                <input
+                  type="text"
+                  value={fishType}
+                  onChange={(e) => setFishType(e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium mb-1"> Number of Fish</label>
+                <input
+                  type="number"
+                  value={noOfFish}
+                  onChange={(e) =>setNoOfFish(e.target.value)}
+                  className="w-full border rounded px-3 py-2"
+                  required
+                />
+              </div>
+             
+              
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowModal(false)}
+                  className="px-4 py-2 rounded bg-gray-400 hover:bg-gray-500"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded bg-blue-500 text-white hover:bg-blue-700"
+                >
+                  Submit
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* Active Proposals */}
       {activeProposals.length > 0 && (
