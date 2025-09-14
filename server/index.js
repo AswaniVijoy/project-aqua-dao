@@ -1,39 +1,66 @@
-import express from 'express';
-import dotenv from 'dotenv';
-import { userauth } from './Routes/userauth.js';
+import express from "express";
+import dotenv from "dotenv";
+import { userauth } from "./Routes/userauth.js";
+import { proposalRoutes } from "./Routes/proposalRoutes.js";
 
-import cors from 'cors'
-import mongoose from 'mongoose';
+import cors from "cors";
+import mongoose from "mongoose";
+import { User } from "./Model/Schema.js";
 
-const app=express();
+const app = express();
 dotenv.config();
 
-app.use(express.json()) 
+app.use(express.json());
 
-app.use(cors({
+app.use(
+  cors({
     origin: "http://localhost:5173",
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"]
-  }));
-  
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
 
+app.use("/", userauth);
+app.use("/proposals", proposalRoutes);
 
-app.use('/',userauth)
+app.listen(process.env.PORT, function () {
+  console.log(`Server is listening at ${process.env.PORT}`);
+});
 
+mongoose
+  .connect("mongodb://localhost:27017/DAO")
+  .then(() => {
+    console.log("MongoDB connected successfully to DAO");
 
-app.listen(process.env.PORT,function(){
-    console.log(`Server is listening at ${process.env.PORT}`);
-})
- 
-mongoose.connect('mongodb://localhost:27017/DAO').then(() =>{
-    console.log('MongoDB connected successfully to DAO');
-    
-})
+    setDefaultUsers();
+  })
 
-.catch((error)=>{
-    console.error('MondoDB connection failed :',error);
-    
+  .catch((error) => {
+    console.error("MondoDB connection failed :", error);
+  });
 
-})
+// Function to hardcode users
+async function setDefaultUsers() {
+  try {
+    const defaultUsers = [
+      { userid: "01", password: "12345678", role: "Admin" },
+      { userid: "02", password: "12345678", role: "Developer" },
+      { userid: "03", password: "12345678", role: "Advisor" },
+      { userid: "04", password: "12345678", role: "DUK" },
+      { userid: "05", password: "12345678", role: "KBA" },
+    ];
 
+    for (let user of defaultUsers) {
+      const existingUser = await User.findOne({ userid: user.userid });
+      if (!existingUser) {
+        await User.create(user);
+        console.log(`✅ User with ID ${user.userid} created`);
+      } else {
+        console.log(`ℹ️ User with ID ${user.userid} already exists`);
+      }
+    }
+  } catch (error) {
+    console.error("Error setting default users:", error);
+  }
+}
