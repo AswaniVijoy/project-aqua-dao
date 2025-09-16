@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { format } from 'date-fns';
+import { motion } from "framer-motion";
 import { 
   Vote,
   Clock,
@@ -13,6 +14,7 @@ import {
   ChevronDown,
   ChevronUp
 } from 'lucide-react';
+
 
 const getRoleIcon = (role) => {
   switch (role) {
@@ -86,6 +88,81 @@ const VotingProgress = ({ votesFor, votesAgainst, totalVotes, quorum }) => {
   );
 };
 
+
+const ProposalStatusBar = ({ status }) => {
+  const steps = ["Created", "Active", "Successfull or Rejected", "Que", "Executed"];
+  const formattedStatus = status.charAt(0).toUpperCase() + status.slice(1);
+  const currentStep = steps.indexOf(formattedStatus);
+
+  return (
+    <div className="flex items-center justify-between mt-6 mb-4 relative">
+      {steps.map((step, index) => {
+        const isCompleted = index < currentStep;
+        const isActive = index === currentStep;
+
+        return (
+          <div key={step} className="flex-1 flex flex-col items-center relative">
+            {/* Connector Line (behind circle) */}
+            {index < steps.length - 1 && (
+              <div className="absolute top-4 left-1/2 w-full h-0.5 -translate-y-1/2 bg-gray-300">
+                <motion.div
+                  initial={{ width: "0%" }}
+                  animate={{
+                    width: isCompleted ? "100%" : isActive ? "50%" : "0%",
+                  }}
+                  transition={{
+                    duration: 0.6,
+                    delay: index * 0.6, // ⏳ stagger each line
+                  }}
+                  className="h-full bg-green-500"
+                />
+              </div>
+            )}
+
+            {/* Circle */}
+            <motion.div
+              initial={{ scale: 0.8, opacity: 0.5 }}
+              animate={{
+                scale: isCompleted || isActive ? 1 : 0.9,
+                opacity: isCompleted || isActive ? 1 : 0.5,
+                backgroundColor: isCompleted || isActive ? "#22c55e" : "#d1d5db",
+              }}
+              transition={{
+                duration: 0.4,
+                delay: index * 0.6 + 0.3, // ✅ circle animates *after* line
+              }}
+              className={`w-8 h-8 rounded-full flex items-center justify-center z-10 border-2 ${
+                isActive ? "border-green-700" : "border-transparent"
+              }`}
+            >
+              {isCompleted || isActive ? "✔" : ""}
+            </motion.div>
+
+            {/* Step Label */}
+            <motion.p
+              initial={{ opacity: 0.3 }}
+              animate={{
+                opacity: isCompleted || isActive ? 1 : 0.4,
+                color: isCompleted
+                  ? "#16a34a"
+                  : isActive
+                  ? "#111827"
+                  : "#6b7280",
+              }}
+              transition={{
+                duration: 0.4,
+                delay: index * 0.6 + 0.4, // text fades after circle
+              }}
+              className="text-xs mt-2 text-center font-medium"
+            >
+              {step}
+            </motion.p>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 const ProposalCard = ({ proposal, userRole, onVote }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [hasVoted, setHasVoted] = useState(false);
@@ -126,6 +203,8 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
           {isExpanded ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
         </button>
       </div>
+      {/* 🔹 Status Bar goes here */}
+  <ProposalStatusBar status={proposal.status} />
 
       {/* Voting Progress */}
       <VotingProgress
@@ -243,6 +322,96 @@ const UserRoleCard = ({ role, className = '' }) => {
   );
 };
 
+const ProposalList = ({ userRole, onVote }) => {
+  const [proposals, setProposals] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchProposals = async () => {
+      try {
+        const res = await fetch("http://localhost:8000/proposals");
+        if (!res.ok) throw new Error("Failed to fetch proposals");
+        const data = await res.json();
+        setProposals(data);
+      } catch (err) {
+        console.error("❌ Error fetching proposals:", err);
+        setError("Could not load proposals");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchProposals();
+  }, []);
+
+  const activeProposals = proposals.filter((p) => p.status === "active");
+  const otherProposals = proposals.filter((p) => p.status !== "active");
+
+  if (loading) return <p>Loading proposals...</p>;
+  if (error) 
+    // Error message 
+    return (
+      <div className="flex items-center gap-2 p-4 mb-4 text-sm text-red-700 border border-red-300 rounded-lg bg-red-50 shadow-sm">
+        <svg
+          className="w-5 h-5 text-red-600"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={2}
+            d="M12 9v2m0 4h.01M12 19c-3.866 0-7-3.134-7-7s3.134-7 
+               7-7 7 3.134 7 7-3.134 7-7 7z"
+          />
+        </svg>
+        <span className="font-medium">{error}</span>
+      </div>
+    );
+  return (
+    <div className="space-y-6">
+      {activeProposals.length > 0 && (
+        <div>
+          <h3 className="text-lg font-semibold flex items-center text-gray-700 mb-4">
+            <TrendingUp className="mr-2 text-green-600" size={20} />
+            Active Proposals ({activeProposals.length})
+          </h3>
+          <div className="space-y-4">
+            {activeProposals.map((proposal) => (
+              <ProposalCard
+                key={proposal.id}
+                proposal={proposal}
+                userRole={userRole}
+                onVote={onVote}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {otherProposals.length > 0 && (
+        <div>
+          <h3 className="text-lg font-semibold flex items-center text-gray-700 mb-4">
+            <TrendingUp className="mr-2 text-gray-600" size={20} />
+            Proposal History ({otherProposals.length})
+          </h3>
+          <div className="space-y-4">
+            {otherProposals.map((proposal) => (
+              <ProposalCard
+                key={proposal.id}
+                proposal={proposal}
+                userRole={userRole}
+                onVote={onVote}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const DAOActivityPanel = ({ 
   proposals = [], 
   userRole = null, 
@@ -258,6 +427,29 @@ const DAOActivityPanel = ({
   const [error, setError] = useState('');
   const activeProposals = proposals.filter(p => p.status === 'active');
   const otherProposals = proposals.filter(p => p.status !== 'active');
+
+  
+
+  const handleProvideToken = async (recipient) => {
+    try {
+      // Example: POST to backend
+      const res = await fetch("http://localhost:8000/provide-token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ recipient }),
+      });
+  
+      if (res.ok) {
+        alert(`✅ Token provided to ${recipient}`);
+      } else {
+        alert(`❌ Failed to provide token to ${recipient}`);
+      }
+    } catch (err) {
+      console.error("Error providing token:", err);
+      alert("Something went wrong while providing token");
+    }
+  };
+  
 
   return (
     <div className={`space-y-6 ${className}`}>
@@ -294,23 +486,54 @@ const DAOActivityPanel = ({
             </button>
             <h3 className="text-lg font-semibold mb-4">Create New Proposal</h3>
             <form
-              onSubmit={e => {
-                e.preventDefault();
-                if (Number(amount) <= 0) {
-                  setError('Enter an amount greater than 0');
-                  return;
-                }
-                setTitle('');
-                setAmount('');
-                setPlant('');
-                setFishType('');
-                setNoOfFish('')
-                setError('');
-                
-                setShowModal(false);
-              }}
-              className="space-y-4"
-            >
+  onSubmit={async (e) => {
+    e.preventDefault();
+
+    if (Number(amount) <= 0) {
+      setError("Enter an amount greater than 0");
+      return;
+    }
+
+    try {
+      const res = await fetch("http://localhost:8000/proposals", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title,
+          amount,
+          plant,
+          fishType,
+          noOfFish,
+          proposer: "User123" // replace with logged-in user
+        }),
+      });
+
+      if (res.ok) {
+        const newProposal = await res.json();
+        console.log("✅ Proposal Created:", newProposal);
+
+        // reset form
+        setTitle("");
+        setAmount("");
+        setPlant("");
+        setFishType("");
+        setNoOfFish("");
+        setError("");
+        setShowModal(false);
+      } else {
+        const errData = await res.json();
+        setError(errData.message || "Failed to create proposal");
+      }
+    } catch (err) {
+      console.error("❌ Error:", err);
+      setError("Something went wrong");
+    }
+  }}
+  className="space-y-4"
+>
+
               <div>
                 <label className="block text-sm font-medium mb-1">Title</label>
                 <input
@@ -392,7 +615,41 @@ const DAOActivityPanel = ({
         </div>
       )}
 
-      {/* Active Proposals */}
+      {/* 🔐 Admin Only Section */}
+{/* {userRole?.type === "Admin" && ( */}
+<div className="bg-white border border-gray-300 rounded-xl p-6 shadow-xl">
+  <h3 className="text-lg font-semibold text-gray-800 mb-6">
+    Admin Controls
+  </h3>
+
+  <div className="grid gap-4">
+    {[
+      { name: "Developer", color: "bg-blue-500 hover:bg-blue-600" },
+      { name: "KBA", color: "bg-green-500 hover:bg-green-600" },
+      { name: "DUK", color: "bg-purple-500 hover:bg-purple-600" },
+      { name: "Advisor", color: "bg-rose-500 hover:bg-rose-600" },
+    ].map(({ name, color }) => (
+      <div
+        key={name}
+        className="flex items-center justify-between bg-gray-50 p-3 rounded-lg shadow-sm hover:shadow-md transition"
+      >
+        <span className="text-sm font-medium text-gray-700">{name}</span>
+        <button
+          onClick={() => handleProvideToken(name)}
+          className={`bg-green-500 hover:bg-green-600 px-4 py-1.5 text-xs font-medium rounded-lg text-white transition `}
+        >
+          Provide Governance Token
+        </button>
+      </div>
+    ))}
+  </div>
+</div>
+
+ {/* )} */}
+
+
+      {/* Proposals  */}
+      <ProposalList />
       {activeProposals.length > 0 && (
         <div>
           <h3 className="text-lg font-semibold text-gray-700 mb-4 flex items-center">
@@ -412,8 +669,29 @@ const DAOActivityPanel = ({
         </div>
       )}
 
+    
+      {/* Active Proposals */}
+      {/* {activeProposals.length > 0 && (
+        <div>
+          <h3 className="text-lg font-semibold text-gray-700 mb-4 flex items-center">
+            <TrendingUp className="mr-2 text-green-600" size={20} />
+            Active Proposals ({activeProposals.length})
+          </h3>
+          <div className="space-y-4">
+            {activeProposals.map(proposal => (
+              <ProposalCard
+                key={proposal.id}
+                proposal={proposal}
+                userRole={userRole}
+                onVote={onVote}
+              />
+            ))}
+          </div>
+        </div>
+      )} */}
+
       {/* Other Proposals */}
-      {otherProposals.length > 0 && (
+      {/* {otherProposals.length > 0 && (
         <div>
           <h3 className="text-lg font-semibold text-gray-700 mb-4">
             Recent Activity
@@ -429,15 +707,15 @@ const DAOActivityPanel = ({
             ))}
           </div>
         </div>
-      )}
+      )} */}
 
-      {proposals.length === 0 && (
+      {/* {proposals.length === 0 && (
         <div className="text-center py-12">
           <Vote size={48} className="mx-auto mb-4 text-gray-300" />
           <h3 className="text-lg font-semibold text-gray-700 mb-2">No Proposals</h3>
           <p className="text-gray-500">Governance proposals will appear here when submitted.</p>
         </div>
-      )}
+      )} */}
     </div>
   );
 };

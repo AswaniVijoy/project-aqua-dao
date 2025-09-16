@@ -93,17 +93,7 @@ const Navigation = ({
           <div></div>
         </div>
 
-        {/* Signup */}
-        <div className="px-4 mt-4">
-          <button
-            className="w-full flex items-center justify-center space-x-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-semibold rounded-lg shadow transition duration-300"
-            onClick={() => navigate("/signup")}
-          >
-            <UserPlus size={16} />
-            <span>Signup</span>
-          </button>
-        </div>
-
+       
         {/* Connect Wallet */}
         <div className="px-4 mt-4">
           <button
@@ -118,6 +108,16 @@ const Navigation = ({
       </span>
           </button>
         </div>
+
+       {/* Login button  */}
+<div className="px-4 mt-4">
+  <button
+    className="w-full flex items-center justify-center space-x-2 px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-sm font-semibold rounded-lg shadow transition duration-300"
+    onClick={() => navigate("/login")}
+  >
+    <span>Login</span>
+  </button>
+</div>
 
         {/* Connection Status */}
         <div className="p-4 border-b border-gray-200">

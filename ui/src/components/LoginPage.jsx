@@ -91,7 +91,8 @@ export default function LoginPage() {
               type="text"
               placeholder="Wallet Address"
               value={walletAddress}
-              readOnly
+              onChange={(e) => setWalletAddress(e.target.value)}  // allow editing
+              // readOnly
               className="w-full px-4 m-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
             />
 
