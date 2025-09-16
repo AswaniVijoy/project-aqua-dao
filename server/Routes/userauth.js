@@ -46,7 +46,7 @@ userauth.post("/login", async (req, res) => {
     if (!result) {
       res.status(400).send("Enter valid Username");
     } else {
-      console.log(result.password);
+      console.log(result);
       const valid = await bcrypt.compare(password, result.password); //comparing login password and sign up password
       console.log(valid);
 

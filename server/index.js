@@ -1,5 +1,6 @@
 import express from "express";
 import dotenv from "dotenv";
+import bcrypt from "bcrypt"
 import { userauth } from "./Routes/userauth.js";
 import { proposalRoutes } from "./Routes/proposalRoutes.js";
 
@@ -54,7 +55,12 @@ async function setDefaultUsers() {
     for (let user of defaultUsers) {
       const existingUser = await User.findOne({ userid: user.userid });
       if (!existingUser) {
-        await User.create(user);
+        const hashedPassword = await bcrypt.hash(user.password, 10); // 10 rounds
+        await User.create({
+          userid: user.userid,
+          password: hashedPassword,
+          role: user.role,
+        });
         console.log(`✅ User with ID ${user.userid} created`);
       } else {
         console.log(`ℹ️ User with ID ${user.userid} already exists`);
