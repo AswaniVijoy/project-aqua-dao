@@ -57,7 +57,7 @@ userauth.post("/login", async (req, res) => {
           process.env.SECRET_KEY,
           { expiresIn: "24h" }
         );
-        console.log(token);
+      
         res.cookie("authToken", token, {
           httpOnly: true,
         });
@@ -68,7 +68,8 @@ userauth.post("/login", async (req, res) => {
         res.status(401).send("Unauthorised Access");
       }
     }
-  } catch {
+  } catch(error) {
+    console.error("Internal Server Error");
     res.status(500).send("Internal Server Error");
   }
 });

@@ -4,7 +4,8 @@ const userdetails = new Schema({
     userid:{type:String,required:true,unique:true},
     password:{type:String,required:true},
     role:{type:String,required:true}, 
-})
+    tokens: { type: Number, default: 0 },
+});
 const User = model ('UserDetails',userdetails)
 
 

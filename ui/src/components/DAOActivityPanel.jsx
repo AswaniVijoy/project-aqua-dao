@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
-import { format } from 'date-fns';
+import React, { useEffect, useState } from "react";
+import { format } from "date-fns";
 import { motion } from "framer-motion";
-import { 
+import {
   Vote,
   Clock,
   CheckCircle,
@@ -12,17 +12,21 @@ import {
   Edit3,
   Shield,
   ChevronDown,
-  ChevronUp
-} from 'lucide-react';
+  ChevronUp,
+} from "lucide-react";
+import axios from "axios";
+import { mintTokens , delegateTokens , checkVotingPower } from "../../Context";
 
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 const getRoleIcon = (role) => {
   switch (role) {
-    case 'admin':
+    case "admin":
       return <Shield size={16} className="text-red-500" />;
-    case 'contributor':
+    case "contributor":
       return <Edit3 size={16} className="text-blue-500" />;
-    case 'viewer':
+    case "viewer":
       return <Eye size={16} className="text-gray-500" />;
     default:
       return <Users size={16} className="text-gray-500" />;
@@ -31,38 +35,41 @@ const getRoleIcon = (role) => {
 
 const getStatusColor = (status) => {
   switch (status) {
-    case 'active':
-      return 'bg-green-100 text-green-800 border-green-200';
-    case 'pending':
-      return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-    case 'executed':
-      return 'bg-blue-100 text-blue-800 border-blue-200';
-    case 'rejected':
-      return 'bg-red-100 text-red-800 border-red-200';
+    case "active":
+      return "bg-green-100 text-green-800 border-green-200";
+    case "pending":
+      return "bg-yellow-100 text-yellow-800 border-yellow-200";
+    case "executed":
+      return "bg-blue-100 text-blue-800 border-blue-200";
+    case "rejected":
+      return "bg-red-100 text-red-800 border-red-200";
     default:
-      return 'bg-gray-100 text-gray-800 border-gray-200';
+      return "bg-gray-100 text-gray-800 border-gray-200";
   }
 };
 
 const VotingProgress = ({ votesFor, votesAgainst, totalVotes, quorum }) => {
   const forPercentage = totalVotes > 0 ? (votesFor / totalVotes) * 100 : 0;
-  const againstPercentage = totalVotes > 0 ? (votesAgainst / totalVotes) * 100 : 0;
+  const againstPercentage =
+    totalVotes > 0 ? (votesAgainst / totalVotes) * 100 : 0;
   const quorumPercentage = totalVotes > 0 ? (totalVotes / quorum) * 100 : 0;
-  
+
   return (
     <div className="space-y-3">
       {/* Vote Distribution */}
       <div className="space-y-2">
         <div className="flex justify-between text-sm">
           <span className="text-green-600 font-medium">For: {votesFor}</span>
-          <span className="text-red-600 font-medium">Against: {votesAgainst}</span>
+          <span className="text-red-600 font-medium">
+            Against: {votesAgainst}
+          </span>
         </div>
         <div className="flex h-2 bg-gray-200 rounded-full overflow-hidden">
-          <div 
+          <div
             className="bg-green-500 transition-all duration-300"
             style={{ width: `${forPercentage}%` }}
           ></div>
-          <div 
+          <div
             className="bg-red-500 transition-all duration-300"
             style={{ width: `${againstPercentage}%` }}
           ></div>
@@ -73,12 +80,14 @@ const VotingProgress = ({ votesFor, votesAgainst, totalVotes, quorum }) => {
       <div className="space-y-1">
         <div className="flex justify-between text-xs text-gray-600">
           <span>Quorum Progress</span>
-          <span>{totalVotes} / {quorum} votes</span>
+          <span>
+            {totalVotes} / {quorum} votes
+          </span>
         </div>
         <div className="w-full bg-gray-200 rounded-full h-1.5">
-          <div 
+          <div
             className={`h-1.5 rounded-full transition-all duration-300 ${
-              quorumPercentage >= 100 ? 'bg-green-500' : 'bg-yellow-500'
+              quorumPercentage >= 100 ? "bg-green-500" : "bg-yellow-500"
             }`}
             style={{ width: `${Math.min(quorumPercentage, 100)}%` }}
           ></div>
@@ -88,9 +97,14 @@ const VotingProgress = ({ votesFor, votesAgainst, totalVotes, quorum }) => {
   );
 };
 
-
 const ProposalStatusBar = ({ status }) => {
-  const steps = ["Created", "Active", "Successfull or Rejected", "Que", "Executed"];
+  const steps = [
+    "Created",
+    "Active",
+    "Successfull or Rejected",
+    "Que",
+    "Executed",
+  ];
   const formattedStatus = status.charAt(0).toUpperCase() + status.slice(1);
   const currentStep = steps.indexOf(formattedStatus);
 
@@ -101,7 +115,10 @@ const ProposalStatusBar = ({ status }) => {
         const isActive = index === currentStep;
 
         return (
-          <div key={step} className="flex-1 flex flex-col items-center relative">
+          <div
+            key={step}
+            className="flex-1 flex flex-col items-center relative"
+          >
             {/* Connector Line (behind circle) */}
             {index < steps.length - 1 && (
               <div className="absolute top-4 left-1/2 w-full h-0.5 -translate-y-1/2 bg-gray-300">
@@ -125,7 +142,8 @@ const ProposalStatusBar = ({ status }) => {
               animate={{
                 scale: isCompleted || isActive ? 1 : 0.9,
                 opacity: isCompleted || isActive ? 1 : 0.5,
-                backgroundColor: isCompleted || isActive ? "#22c55e" : "#d1d5db",
+                backgroundColor:
+                  isCompleted || isActive ? "#22c55e" : "#d1d5db",
               }}
               transition={{
                 duration: 0.4,
@@ -166,10 +184,11 @@ const ProposalStatusBar = ({ status }) => {
 const ProposalCard = ({ proposal, userRole, onVote }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [hasVoted, setHasVoted] = useState(false);
-  
-  const canVote = userRole?.permissions?.includes('vote') && 
-                  proposal.status === 'active' && 
-                  !hasVoted;
+
+  const canVote =
+    userRole?.permissions?.includes("vote") &&
+    proposal.status === "active" &&
+    !hasVoted;
 
   const handleVote = (support) => {
     if (canVote) {
@@ -184,9 +203,16 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
       <div className="flex items-start justify-between mb-4">
         <div className="flex-1">
           <div className="flex items-center space-x-2 mb-2">
-            <h3 className="text-lg font-semibold text-gray-800">{proposal.title}</h3>
-            <span className={`px-2 py-1 text-xs font-medium rounded-full border ${getStatusColor(proposal.status)}`}>
-              {proposal.status.charAt(0).toUpperCase() + proposal.status.slice(1)}
+            <h3 className="text-lg font-semibold text-gray-800">
+              {proposal.title}
+            </h3>
+            <span
+              className={`px-2 py-1 text-xs font-medium rounded-full border ${getStatusColor(
+                proposal.status
+              )}`}
+            >
+              {proposal.status.charAt(0).toUpperCase() +
+                proposal.status.slice(1)}
             </span>
           </div>
           <p className="text-gray-600 text-sm mb-2">{proposal.description}</p>
@@ -195,7 +221,7 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
             <span>Proposed by {proposal.proposer}</span>
           </div>
         </div>
-        
+
         <button
           onClick={() => setIsExpanded(!isExpanded)}
           className="p-1 text-gray-400 hover:text-gray-600"
@@ -204,7 +230,7 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
         </button>
       </div>
       {/* 🔹 Status Bar goes here */}
-  <ProposalStatusBar status={proposal.status} />
+      <ProposalStatusBar status={proposal.status} />
 
       {/* Voting Progress */}
       <VotingProgress
@@ -218,7 +244,9 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
       <div className="flex items-center space-x-2 mt-4 mb-4">
         <Clock size={16} className="text-gray-500" />
         <span className="text-sm text-gray-600">
-          {proposal.status === 'executed' ? 'Executed' : `Time left: ${proposal.timeLeft}`}
+          {proposal.status === "executed"
+            ? "Executed"
+            : `Time left: ${proposal.timeLeft}`}
         </span>
       </div>
 
@@ -226,22 +254,34 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
       {isExpanded && (
         <div className="border-t border-dao-200 pt-4 mt-4 space-y-3">
           <div>
-            <h4 className="text-sm font-medium text-gray-800 mb-2">Proposed Changes:</h4>
+            <h4 className="text-sm font-medium text-gray-800 mb-2">
+              Proposed Changes:
+            </h4>
             <div className="bg-white/50 rounded-md p-3 text-sm">
               {Object.entries(proposal.proposedChanges).map(([key, value]) => (
                 <div key={key} className="mb-2 last:mb-0">
                   <span className="font-medium capitalize">{key}:</span>
-                  {typeof value === 'object' ? (
+                  {typeof value === "object" ? (
                     <div className="ml-4 mt-1">
                       {value.current && (
-                        <div>Current: <span className="text-gray-600">{value.current}</span></div>
+                        <div>
+                          Current:{" "}
+                          <span className="text-gray-600">{value.current}</span>
+                        </div>
                       )}
                       {value.proposed && (
-                        <div>Proposed: <span className="text-dao-600 font-medium">{value.proposed}</span></div>
+                        <div>
+                          Proposed:{" "}
+                          <span className="text-dao-600 font-medium">
+                            {value.proposed}
+                          </span>
+                        </div>
                       )}
                     </div>
                   ) : (
-                    <span className="ml-2 text-dao-600 font-medium">{value}</span>
+                    <span className="ml-2 text-dao-600 font-medium">
+                      {value}
+                    </span>
                   )}
                 </div>
               ))}
@@ -277,14 +317,13 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
         </div>
       )}
 
-      {!canVote && !hasVoted && proposal.status === 'active' && (
+      {!canVote && !hasVoted && proposal.status === "active" && (
         <div className="mt-4 p-3 bg-gray-50 border border-gray-200 rounded-md">
           <div className="flex items-center text-gray-600 text-sm">
             <AlertCircle size={16} className="mr-2" />
-            {userRole?.permissions?.includes('vote') 
-              ? 'You have already voted on this proposal'
-              : 'You need voting permissions to participate'
-            }
+            {userRole?.permissions?.includes("vote")
+              ? "You have already voted on this proposal"
+              : "You need voting permissions to participate"}
           </div>
         </div>
       )}
@@ -292,30 +331,32 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
   );
 };
 
-const UserRoleCard = ({ role, className = '' }) => {
+const UserRoleCard = ({ role, className = "" }) => {
   if (!role) return null;
 
   return (
-    <div className={`bg-white rounded-lg p-4 border border-gray-200 ${className}`}>
+    <div
+      className={`bg-white rounded-lg p-4 border border-gray-200 ${className}`}
+    >
       <div className="flex items-center space-x-3 mb-3">
         {getRoleIcon(role.type)}
         <div>
-          <h3 className="text-sm font-medium text-gray-800">{role.label}</h3>
+          <h3 className="text-sm font-medium text-gray-800">{role}</h3>
           <p className="text-xs text-gray-500">Your current role</p>
         </div>
       </div>
-      
+
       <div className="space-y-2">
         <p className="text-xs text-gray-600">Permissions:</p>
         <div className="flex flex-wrap gap-1">
-          {role.permissions.map((permission, index) => (
+          {/* {role.permissions.map((permission, index) => (
             <span
               key={index}
               className="px-2 py-1 bg-aqua-100 text-aqua-700 text-xs rounded-md"
             >
               {permission.replace('_', ' ')}
             </span>
-          ))}
+          ))} */}
         </div>
       </div>
     </div>
@@ -348,8 +389,8 @@ const ProposalList = ({ userRole, onVote }) => {
   const otherProposals = proposals.filter((p) => p.status !== "active");
 
   if (loading) return <p>Loading proposals...</p>;
-  if (error) 
-    // Error message 
+  if (error)
+    // Error message
     return (
       <div className="flex items-center gap-2 p-4 mb-4 text-sm text-red-700 border border-red-300 rounded-lg bg-red-50 shadow-sm">
         <svg
@@ -412,44 +453,80 @@ const ProposalList = ({ userRole, onVote }) => {
   );
 };
 
-const DAOActivityPanel = ({ 
-  proposals = [], 
-  userRole = null, 
+const DAOActivityPanel = ({
+  proposals = [],
   onVote = () => {},
-  className = '' 
+  className = "",
 }) => {
+  
   const [showModal, setShowModal] = useState(false);
-  const [title, setTitle] =useState('');
-  const [amount, setAmount] = useState('');
-  const [plant, setPlant] = useState('');
-  const [fishType, setFishType] = useState('');
-  const [noOfFish,setNoOfFish]=useState('');
-  const [error, setError] = useState('');
-  const activeProposals = proposals.filter(p => p.status === 'active');
-  const otherProposals = proposals.filter(p => p.status !== 'active');
+  const [title, setTitle] = useState("");
+  const [amount, setAmount] = useState("");
+  const [plant, setPlant] = useState("");
+  const [fishType, setFishType] = useState("");
+  const [noOfFish, setNoOfFish] = useState("");
+  const [error, setError] = useState("");
+  const activeProposals = proposals.filter((p) => p.status === "active");
+  const otherProposals = proposals.filter((p) => p.status !== "active");
+  const [userRole, setUserRole] = useState(null);
 
-  
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const res = await axios.get("http://localhost:8000/check-auth", {
+          withCredentials: true, // 🔑 sends cookie to backend
+        });
 
-  const handleProvideToken = async (recipient) => {
-    try {
-      // Example: POST to backend
-      const res = await fetch("http://localhost:8000/provide-token", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ recipient }),
-      });
-  
-      if (res.ok) {
-        alert(`✅ Token provided to ${recipient}`);
-      } else {
-        alert(`❌ Failed to provide token to ${recipient}`);
+        if (res.status === 200 && res.data.role) {
+          setUserRole(res.data.role);
+          console.log("Fetched user role:", res.data.role);
+        } else {
+          setUserRole(null);
+        }
+      } catch (err) {
+        console.error(
+          "Error checking auth:",
+          err.response?.data || err.message
+        );
+        setUserRole(null);
       }
+    };
+
+    checkAuth();
+  }, []);
+
+  const handleProvideToken = async ({ name, id }) => {
+    try {
+      //  Ask backend how much token to mint
+      const res = await axios.get("http://localhost:8000/provide-token", {
+        params: { roleId: id }, // send as query param
+        withCredentials: true,
+      });
+
+      const { recipientAddress, amount } = res.data;
+      console.log(recipientAddress, amount);
+
+      // Mint tokens using your function from Context
+      await mintTokens(recipientAddress, amount);
+      
+      toast.success(`✅ ${amount} tokens minted for ${name}`)
+
+      // Delegate voting power to the recipient
+      await delegateTokens(recipientAddress);
+
+      
+      toast.success(`✅ ${amount} tokens minted & delegated to ${name}`)
+
+      // ✅ Check delegation result
+      const { votes, delegatee } = await checkVotingPower(recipientAddress);
+      
+      toast.success(`${amount} tokens minted & delegated. Voting power: ${votes}, Delegatee: ${delegatee}`)
     } catch (err) {
       console.error("Error providing token:", err);
-      alert("Something went wrong while providing token");
+     
+      toast.error("Something went wrong while providing token")
     }
   };
-  
 
   return (
     <div className={`space-y-6 ${className}`}>
@@ -461,21 +538,20 @@ const DAOActivityPanel = ({
         </h2>
 
         <div className="flex items-center gap-2">
-        <button
-  onClick={() => setShowModal(true)}
-  className="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-medium px-5 py-2 rounded-lg shadow-md hover:from-indigo-600 hover:to-purple-700 transition duration-300"
->
-  <Vote size={18} className="text-white"  />
-  New Proposal
-</button>
+          <button
+            onClick={() => setShowModal(true)}
+            className="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-medium px-5 py-2 rounded-lg shadow-md hover:from-indigo-600 hover:to-purple-700 transition duration-300"
+          >
+            <Vote size={18} className="text-white" />
+            New Proposal
+          </button>
 
-        <UserRoleCard role={userRole} />
-
+          <UserRoleCard role={userRole} />
         </div>
       </div>
 
-       {/* Modal */}
-       {showModal && (
+      {/* Modal */}
+      {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/30">
           <div className="bg-white rounded-lg shadow-lg p-6 w-full max-w-md relative">
             <button
@@ -486,54 +562,55 @@ const DAOActivityPanel = ({
             </button>
             <h3 className="text-lg font-semibold mb-4">Create New Proposal</h3>
             <form
-  onSubmit={async (e) => {
-    e.preventDefault();
+              onSubmit={async (e) => {
+                e.preventDefault();
 
-    if (Number(amount) <= 0) {
-      setError("Enter an amount greater than 0");
-      return;
-    }
+                if (Number(amount) <= 0) {
+                  setError("Enter an amount greater than 0");
+                  return;
+                }
 
-    try {
-      const res = await fetch("http://localhost:8000/proposals", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          title,
-          amount,
-          plant,
-          fishType,
-          noOfFish,
-          proposer: "User123" // replace with logged-in user
-        }),
-      });
+                try {
+                  const res = await fetch("http://localhost:8000/proposals", {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                      title,
+                      amount,
+                      plant,
+                      fishType,
+                      noOfFish,
+                      proposer: "User123", // replace with logged-in user
+                    }),
+                  });
 
-      if (res.ok) {
-        const newProposal = await res.json();
-        console.log("✅ Proposal Created:", newProposal);
+                  if (res.ok) {
+                    const newProposal = await res.json();
+                    console.log("✅ Proposal Created:", newProposal);
+                    toast.success("✅ Proposal Created:", newProposal)
 
-        // reset form
-        setTitle("");
-        setAmount("");
-        setPlant("");
-        setFishType("");
-        setNoOfFish("");
-        setError("");
-        setShowModal(false);
-      } else {
-        const errData = await res.json();
-        setError(errData.message || "Failed to create proposal");
-      }
-    } catch (err) {
-      console.error("❌ Error:", err);
-      setError("Something went wrong");
-    }
-  }}
-  className="space-y-4"
->
-
+                    // reset form
+                    setTitle("");
+                    setAmount("");
+                    setPlant("");
+                    setFishType("");
+                    setNoOfFish("");
+                    setError("");
+                    setShowModal(false);
+                  } else {
+                    const errData = await res.json();
+                    setError(errData.message || "Failed to create proposal");
+                  }
+                } catch (err) {
+                  console.error("❌ Error:", err);
+                  setError("Something went wrong");
+                  toast.error("Something went wrong")
+                }
+              }}
+              className="space-y-4"
+            >
               <div>
                 <label className="block text-sm font-medium mb-1">Title</label>
                 <input
@@ -545,7 +622,9 @@ const DAOActivityPanel = ({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Amout (In INR)</label>
+                <label className="block text-sm font-medium mb-1">
+                  Amout (In INR)
+                </label>
                 <input
                   type="number"
                   value={amount}
@@ -553,15 +632,13 @@ const DAOActivityPanel = ({
                     const value = e.target.value;
                     setAmount(value);
                     if (Number(value) > 0) {
-                      setError('');
+                      setError("");
                     }
                   }}
                   className="w-full border rounded px-3 py-2"
                   required
                 />
-                 {error && (
-          <p className="text-red-500 text-xs mt-1">{error}</p>
-        )}
+                {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Plant</label>
@@ -574,7 +651,9 @@ const DAOActivityPanel = ({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1">Fish Type</label>
+                <label className="block text-sm font-medium mb-1">
+                  Fish Type
+                </label>
                 <input
                   type="text"
                   value={fishType}
@@ -584,17 +663,19 @@ const DAOActivityPanel = ({
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium mb-1"> Number of Fish</label>
+                <label className="block text-sm font-medium mb-1">
+                  {" "}
+                  Number of Fish
+                </label>
                 <input
                   type="number"
                   value={noOfFish}
-                  onChange={(e) =>setNoOfFish(e.target.value)}
+                  onChange={(e) => setNoOfFish(e.target.value)}
                   className="w-full border rounded px-3 py-2"
                   required
                 />
               </div>
-             
-              
+
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
@@ -616,106 +697,46 @@ const DAOActivityPanel = ({
       )}
 
       {/* 🔐 Admin Only Section */}
-{/* {userRole?.type === "Admin" && ( */}
-<div className="bg-white border border-gray-300 rounded-xl p-6 shadow-xl">
-  <h3 className="text-lg font-semibold text-gray-800 mb-6">
-    Admin Controls
-  </h3>
-
-  <div className="grid gap-4">
-    {[
-      { name: "Developer", color: "bg-blue-500 hover:bg-blue-600" },
-      { name: "KBA", color: "bg-green-500 hover:bg-green-600" },
-      { name: "DUK", color: "bg-purple-500 hover:bg-purple-600" },
-      { name: "Advisor", color: "bg-rose-500 hover:bg-rose-600" },
-    ].map(({ name, color }) => (
-      <div
-        key={name}
-        className="flex items-center justify-between bg-gray-50 p-3 rounded-lg shadow-sm hover:shadow-md transition"
-      >
-        <span className="text-sm font-medium text-gray-700">{name}</span>
-        <button
-          onClick={() => handleProvideToken(name)}
-          className={`bg-green-500 hover:bg-green-600 px-4 py-1.5 text-xs font-medium rounded-lg text-white transition `}
-        >
-          Provide Governance Token
-        </button>
-      </div>
-    ))}
-  </div>
-</div>
-
- {/* )} */}
-
-
-      {/* Proposals  */}
-      <ProposalList />
-      {activeProposals.length > 0 && (
-        <div>
-          <h3 className="text-lg font-semibold text-gray-700 mb-4 flex items-center">
-            <TrendingUp className="mr-2 text-green-600" size={20} />
-            Active Proposals ({activeProposals.length})
+      {userRole === "Admin" && (
+        <div className="bg-white border border-gray-300 rounded-xl p-6 shadow-xl">
+          <h3 className="text-lg font-semibold text-gray-800 mb-6">
+            Admin Controls
           </h3>
-          <div className="space-y-4">
-            {activeProposals.map(proposal => (
-              <ProposalCard
-                key={proposal.id}
-                proposal={proposal}
-                userRole={userRole}
-                onVote={onVote}
-              />
+
+          <div className="grid gap-4">
+            {[
+              { name: "Developer", id: "02" },
+              { name: "Advisor", id: "03" },
+              { name: "KBA", id: "04" },
+              { name: "DUK", id: "05" },
+            ].map(({ name, id }) => (
+              <div
+                key={name}
+                className="flex items-center justify-between bg-gray-50 p-3 rounded-lg shadow-sm hover:shadow-md transition"
+              >
+                <span className="text-sm font-medium text-gray-700">
+                  {name}
+                </span>
+                <button
+                  onClick={() => handleProvideToken({ name, id })}
+                  className={`bg-green-500 hover:bg-green-600 px-4 py-1.5 text-xs font-medium rounded-lg text-white transition `}
+                >
+                  Provide Governance Token
+                </button>
+              </div>
             ))}
           </div>
         </div>
       )}
 
-    
-      {/* Active Proposals */}
-      {/* {activeProposals.length > 0 && (
-        <div>
-          <h3 className="text-lg font-semibold text-gray-700 mb-4 flex items-center">
-            <TrendingUp className="mr-2 text-green-600" size={20} />
-            Active Proposals ({activeProposals.length})
-          </h3>
-          <div className="space-y-4">
-            {activeProposals.map(proposal => (
-              <ProposalCard
-                key={proposal.id}
-                proposal={proposal}
-                userRole={userRole}
-                onVote={onVote}
-              />
-            ))}
-          </div>
-        </div>
-      )} */}
+      {/* Proposals  */}
+      <ProposalList userRole={userRole} onVote={onVote} />
 
-      {/* Other Proposals */}
-      {/* {otherProposals.length > 0 && (
-        <div>
-          <h3 className="text-lg font-semibold text-gray-700 mb-4">
-            Recent Activity
-          </h3>
-          <div className="space-y-4">
-            {otherProposals.map(proposal => (
-              <ProposalCard
-                key={proposal.id}
-                proposal={proposal}
-                userRole={userRole}
-                onVote={onVote}
-              />
-            ))}
-          </div>
-        </div>
-      )} */}
-
-      {/* {proposals.length === 0 && (
-        <div className="text-center py-12">
-          <Vote size={48} className="mx-auto mb-4 text-gray-300" />
-          <h3 className="text-lg font-semibold text-gray-700 mb-2">No Proposals</h3>
-          <p className="text-gray-500">Governance proposals will appear here when submitted.</p>
-        </div>
-      )} */}
+       {/* Toast container  */}
+       <div style={{ padding: "20px" }}>
+        {/* Toast container must be included once in your app */}
+        <ToastContainer position="top-right" autoClose={5000} />
+      </div>
     </div>
   );
 };

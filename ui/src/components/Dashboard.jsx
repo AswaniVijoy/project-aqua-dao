@@ -299,6 +299,8 @@ function Dashboard() {
       });
       if (accounts.length) {
         setCurrentAccount(accounts[0]);
+        console.log("Wallet already connected:", accounts[0]);
+
       }
     } catch (error) {
       console.log("Error checking wallet connection:", error);

@@ -1,12 +1,13 @@
 import express from "express";
 import dotenv from "dotenv";
 import bcrypt from "bcrypt"
-import { userauth } from "./Routes/userauth.js";
-import { proposalRoutes } from "./Routes/proposalRoutes.js";
-
 import cors from "cors";
 import mongoose from "mongoose";
+
 import { User } from "./Model/Schema.js";
+import { userauth } from "./Routes/userauth.js";
+import { proposalRoutes } from "./Routes/proposalRoutes.js";
+import { tokenRoutes } from "./Routes/tokenRoutes.js";
 
 const app = express();
 dotenv.config();
@@ -24,6 +25,7 @@ app.use(
 
 app.use("/", userauth);
 app.use("/proposals", proposalRoutes);
+app.use("/",tokenRoutes)
 
 app.listen(process.env.PORT, function () {
   console.log(`Server is listening at ${process.env.PORT}`);
@@ -46,10 +48,10 @@ async function setDefaultUsers() {
   try {
     const defaultUsers = [
       { userid: "01", password: "12345678", role: "Admin" },
-      { userid: "02", password: "12345678", role: "Developer" },
-      { userid: "03", password: "12345678", role: "Advisor" },
-      { userid: "04", password: "12345678", role: "DUK" },
-      { userid: "05", password: "12345678", role: "KBA" },
+      { userid: "02", password: "12345678", role: "Developer", tokens: 500 },
+      { userid: "03", password: "12345678", role: "Advisor" , tokens: 1000 },
+      { userid: "04", password: "12345678", role: "DUK", tokens: 300 },
+      { userid: "05", password: "12345678", role: "KBA", tokens: 300 },
     ];
 
     for (let user of defaultUsers) {
@@ -60,6 +62,7 @@ async function setDefaultUsers() {
           userid: user.userid,
           password: hashedPassword,
           role: user.role,
+          tokens: user.tokens || 0,
         });
         console.log(`✅ User with ID ${user.userid} created`);
       } else {

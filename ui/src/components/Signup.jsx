@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 export default function SignupPage() {
   const [walletAddress, setWalletAddress] = useState("");
@@ -70,18 +72,24 @@ export default function SignupPage() {
         { withCredentials: true }
       );
 
-      console.log("✅ Signup success:", res.data);
-      alert("Signup successful!");
+     
 
+      
       setWalletAddress("");
       setPassword("");
       setUserType("");
       setErrors({});
-
-      navigate("/login")
+      
+      toast.success("Signup Successfull");
+      console.log(" Signup  success:", res.data);
+      setTimeout(() => {
+        navigate("/login")
+       
+      }, 2000);
+      
     } catch (err) {
       console.error("Signup error:", err.response?.data || err.message);
-      alert(err.response?.data?.msg || "Signup failed");
+      toast.error(" Signup Failed");
     }}
   };
 
@@ -167,6 +175,13 @@ export default function SignupPage() {
           </form>
         </div>
       </div>
+       
+       {/* Toast container  */}
+      <div style={{ padding: "20px" }}>
+        {/* Toast container must be included once in your app */}
+        <ToastContainer position="top-right" autoClose={2000} />
+      </div>
+
     </div>
   );
 }

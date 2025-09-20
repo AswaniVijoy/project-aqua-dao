@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 
 function authenticate(req,res,next){
-    console.log('auth page');
+    console.log('- - - - Auth page - - - -');
 
     const cookie=req.headers.cookie;
     
@@ -13,7 +13,7 @@ function authenticate(req,res,next){
     }else{
         const [name,token]=cookie.trim().split('=')
         console.log(name);
-        console.log(token);
+        console.log(token); 
         
         if(name == 'authToken'){
             const varified=jwt.verify(token,process.env.SECRET_KEY)
