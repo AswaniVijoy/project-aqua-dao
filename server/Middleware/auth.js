@@ -19,7 +19,7 @@ function authenticate(req,res,next){
             const varified=jwt.verify(token,process.env.SECRET_KEY)
             
             
-            req.user=varified.UserId;
+            req.user=varified.walletAddress;
             req.role=varified.role;
             next();
             

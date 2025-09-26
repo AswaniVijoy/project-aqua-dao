@@ -61,7 +61,7 @@ export default function LoginPage() {
       
     } catch (err) {
       console.error(" Login error:", err.response?.data || err.message);
-      toast.error("Login Failed");
+      toast.error(`Login Failed: ${err.response?.data || err.message}`);
     }
 
     // reset password field only (wallet stays)

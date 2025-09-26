@@ -22,8 +22,12 @@ proposalRoutes.post("/", async (req, res) => {
     });
 
     await newProposal.save();
+    console.log("✅ New proposal created");
+    
     res.status(201).json(newProposal);
   } catch (error) {
+    console.log("Internal Server Error");
+    
     res.status(500).json({ msg: "Internal Server Error", error: error.message });
   }
 });

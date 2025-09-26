@@ -47,8 +47,8 @@ mongoose
 async function setDefaultUsers() {
   try {
     const defaultUsers = [
-      { userid: "01", password: "12345678", role: "Admin" },
-      { userid: "02", password: "12345678", role: "Developer", tokens: 500 },
+      { userid: "0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266", password: "12345678", role: "Admin" },
+      { userid: "0x29cd7e04879a4d1bf04dd430721430d82d8a9b8b", password: "12345678", role: "Developer", tokens: 10 },
       { userid: "03", password: "12345678", role: "Advisor" , tokens: 1000 },
       { userid: "04", password: "12345678", role: "DUK", tokens: 300 },
       { userid: "05", password: "12345678", role: "KBA", tokens: 300 },

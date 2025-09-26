@@ -5,7 +5,7 @@ import {GovernTokenABI ,GovTokenAddr} from '../Constant/index'
 
 //Fetching smart contract 
 const fetchGovernTokenContract =(signerOrProvider)=>
-    new Contract(GovernTokenABI , GovTokenAddr , signerOrProvider)
+    new Contract(GovTokenAddr ,GovernTokenABI ,  signerOrProvider)
 
 export const mintTokens = async (to, amount) => {
     try {
@@ -19,7 +19,7 @@ export const mintTokens = async (to, amount) => {
   
       // Convert amount to wei (because ERC20 works in smallest unit)
       const decimals = await contract.decimals();
-      const tokenAmount = BigInt(amount) * BigInt(10 ** decimals);
+      const tokenAmount = BigInt(amount) * (10n ** BigInt(decimals));
   
       // Call mint function
       const tx = await contract.mint(to, tokenAmount);
@@ -62,11 +62,9 @@ export const mintTokens = async (to, amount) => {
       const votes = await contract.getVotes(account);
       console.log(`🗳 Voting power of ${account}:`, votes.toString());
   
-      // Get delegatee
-      const delegatee = await contract.delegates(account);
-      console.log(`➡️ Delegated to: ${delegatee}`);
+      
   
-      return { votes: votes.toString(), delegatee };
+      return { votes: votes.toString() };
     } catch (err) {
       console.error("❌ Failed to fetch voting power:", err);
     }

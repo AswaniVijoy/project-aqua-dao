@@ -52,7 +52,7 @@ userauth.post("/login", async (req, res) => {
 
       if (valid) {
         const token = jwt.sign(
-          {  UserId: result._id,
+          {  walletAddress: result.userid,
             role:result.role},
           process.env.SECRET_KEY,
           { expiresIn: "24h" }
@@ -80,7 +80,7 @@ userauth.post("/login", async (req, res) => {
 userauth.get('/check-auth', authenticate, (req, res) => {
   try {
     // The authenticate middleware will set `req.user` and `req.role`
-    return res.status(200).json({ role: req.role });
+    return res.status(200).json({ role: req.role , walletAddress:req.user});
   } catch (error) {
     console.error('Error checking auth status:', error);
     return res.status(500).send('Internal Server Error');

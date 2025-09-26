@@ -9,7 +9,7 @@ const tokenRoutes = Router();
 tokenRoutes.get("/provide-token", authenticate , admincheck , async (req, res) => {
   try {
     const { roleId } = req.query;
-    console.log(roleId);
+    console.log( "Role ID :",roleId);
     
 
     if (!roleId) {
@@ -20,6 +20,7 @@ tokenRoutes.get("/provide-token", authenticate , admincheck , async (req, res) =
     const user = await User.findOne({ userid: roleId });
 
     if (!user) {
+      console.log({ error: "User not found" })
       return res.status(404).json({ error: "User not found" });
     }
 

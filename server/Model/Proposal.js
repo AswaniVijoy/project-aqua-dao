@@ -6,8 +6,8 @@ const proposalSchema = new mongoose.Schema({
   plant: { type: String, required: true },
   fishType: { type: String, required: true },
   noOfFish: { type: Number, required: true },
-  proposer: { type: String, required: true }, // later we can link with User
-  status: { type: String, default: "executed" }, //Created | active | Successfull or Rejected | Que | executed 
+  proposer: { type: String, required: true }, 
+  status: { type: String, default: "Created" }, //Created | active | Successfull or Rejected | Que | executed 
   votesFor: { type: Number, default: 0 },
   votesAgainst: { type: Number, default: 0 },
   totalVotes: { type: Number, default: 0 },
