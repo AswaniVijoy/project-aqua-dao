@@ -21,7 +21,7 @@ async function main() {
   let votes = await govToken.getVotes(deployer.address);
   console.log(`Votes allocated to ${deployer.address} : ${votes}`);
 
-  const response= await govToken.delegate(deployer.address);
+  const response= await govToken.delegate(deployer.address); 
   await response.wait(1);
   votes = await govToken.getVotes(deployer.address);
   console.log(`Votes allocated to ${deployer.address} after delegation : ${votes}`);

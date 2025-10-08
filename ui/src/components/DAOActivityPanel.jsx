@@ -16,12 +16,11 @@ import {
   Wallet,
 } from "lucide-react";
 import axios from "axios";
-import { mintTokens, delegateTokens, checkVotingPower } from "../../Context";
+import { mintTokens, delegateTokens, checkVotingPower, createProposal, fetchProposals } from "../../Context";
 
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { ethers } from "ethers";
-import { createAgroProposal } from "../../Context/agroContext";
 
 const getRoleIcon = (role) => {
   switch (role) {
@@ -189,9 +188,8 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
   const [hasVoted, setHasVoted] = useState(false);
 
   const canVote =
-    userRole?.permissions?.includes("vote") &&
-    proposal.status === "active" &&
-    !hasVoted;
+  ["Admin", "Developer", "Advisor", "DUK", "KBA"].includes(userRole?.role) &&
+  proposal.status === "active" 
 
   const handleVote = (support) => {
     if (canVote) {
@@ -372,20 +370,41 @@ const ProposalList = ({ userRole, onVote }) => {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const fetchProposals = async () => {
+    // const fetchProposals = async () => {
+    //   try {
+    //     const res = await fetch("http://localhost:8000/proposals");
+    //     if (!res.ok) throw new Error("Failed to fetch proposals");
+    //     const data = await res.json();
+    //     setProposals(data);
+    //   } catch (err) {
+    //     console.error("❌ Error fetching proposals:", err);
+    //     setError("Could not load proposals");
+    //   } finally {
+    //     setLoading(false);
+    //   }
+    // };
+    // fetchProposals();
+
+
+    const loadProposals = async () => {
       try {
-        const res = await fetch("http://localhost:8000/proposals");
-        if (!res.ok) throw new Error("Failed to fetch proposals");
-        const data = await res.json();
-        setProposals(data);
+        const data = await fetchProposals();
+        const mappedProposals = data.map((p) => ({
+          ...p,
+          status:
+            typeof p.status === "number"
+              ? ["created", "active","canceled","defeated","succeeded","queued","expired", "executed"][p.status] || "unknown"
+              : p.status,
+        }));
+    
+        setProposals(mappedProposals)
       } catch (err) {
-        console.error("❌ Error fetching proposals:", err);
-        setError("Could not load proposals");
+        setError("Could not load proposals from blockchain");
       } finally {
         setLoading(false);
       }
     };
-    fetchProposals();
+    loadProposals();
   }, []);
 
   const activeProposals = proposals.filter((p) => p.status === "active");
@@ -494,7 +513,7 @@ const DAOActivityPanel = ({
 
           // Safely fetch voting power
           try {
-            console.log("Wallet Address :", res.data.walletAddress);
+            
             const { votes } = await checkVotingPower(res.data.walletAddress);
             // ✅ convert here
           const formattedVotes = ethers.formatUnits(votes, 18);
@@ -503,7 +522,7 @@ const DAOActivityPanel = ({
             console.log("Fetched voting power:", votes);
           } catch (err) {
             console.error("Error fetching voting power:", err);
-            setVotingPower(null); // fallback
+            setVotingPower(null);
           }
         }
         } else {
@@ -634,19 +653,8 @@ const DAOActivityPanel = ({
                   return;
                 }
                 try {
-                  const proposalId = Date.now()
-
-                  // Smart contract 
-                await createAgroProposal(
-                  proposalId, 
-                  plant,
-                  fishType,
-                  noOfFish,
-                  amount,
-                  walletAddress,
-                  new Date().toISOString()
-                );
-                toast.success("Proposal stored on-chain!");
+                  const proposalId = await createProposal(plant, fishType, noOfFish, amount, walletAddress, title);
+    toast.success(`Proposal stored on-chain! ID: ${proposalId}`);
 
                 // If smart contract succeeds, call backend
                 
