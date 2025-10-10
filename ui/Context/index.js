@@ -1,4 +1,5 @@
 import { BrowserProvider, Contract } from "ethers";
+import { BrowserProvider, Contract } from "ethers";
 
 //INTERNAL IMPORTS
 import {
@@ -9,7 +10,24 @@ import {
   GovernContractAddr,
   GovernContractABI,
 } from "../Constant/index";
+import {
+  GovernTokenABI,
+  GovTokenAddr,
+  AgroContractAddr,
+  AgroContractABI,
+  GovernContractAddr,
+  GovernContractABI,
+} from "../Constant/index";
 
+//Fetching smart contract
+const fetchGovernTokenContract = (signerOrProvider) =>
+  new Contract(GovTokenAddr, GovernTokenABI, signerOrProvider);
+
+const fetchAgroContract = (signerOrProvider) =>
+  new Contract(AgroContractAddr, AgroContractABI, signerOrProvider);
+
+const fetchGovernContract = (signerOrProvider) =>
+  new Contract(GovernContractAddr, GovernContractABI, signerOrProvider);
 //Fetching smart contract
 const fetchGovernTokenContract = (signerOrProvider) =>
   new Contract(GovTokenAddr, GovernTokenABI, signerOrProvider);

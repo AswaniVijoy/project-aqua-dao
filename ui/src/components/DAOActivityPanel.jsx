@@ -16,7 +16,11 @@ import {
   Wallet,
 } from "lucide-react";
 import axios from "axios";
+<<<<<<< HEAD
 import { mintTokens, delegateTokens, checkVotingPower, createProposal, fetchProposals, castVote } from "../../Context";
+=======
+import { mintTokens, delegateTokens, checkVotingPower, createProposal, fetchProposals } from "../../Context";
+>>>>>>> d335ffc4d5ec931360f239816c605c64b3fd7991
 
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -196,7 +200,11 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
   const [hasVoted, setHasVoted] = useState(false);
 
   const canVote =
+<<<<<<< HEAD
   ["Admin", "Developer", "Advisor", "DUK", "KBA"].includes(userRole) &&
+=======
+  ["Admin", "Developer", "Advisor", "DUK", "KBA"].includes(userRole?.role) &&
+>>>>>>> d335ffc4d5ec931360f239816c605c64b3fd7991
   proposal.status === "active" 
 
   const handleVote = async (support) => {
@@ -392,6 +400,24 @@ const ProposalList = ({ userRole, onVote }) => {
  
   
   useEffect(() => {
+<<<<<<< HEAD
+=======
+    // const fetchProposals = async () => {
+    //   try {
+    //     const res = await fetch("http://localhost:8000/proposals");
+    //     if (!res.ok) throw new Error("Failed to fetch proposals");
+    //     const data = await res.json();
+    //     setProposals(data);
+    //   } catch (err) {
+    //     console.error("❌ Error fetching proposals:", err);
+    //     setError("Could not load proposals");
+    //   } finally {
+    //     setLoading(false);
+    //   }
+    // };
+    // fetchProposals();
+
+>>>>>>> d335ffc4d5ec931360f239816c605c64b3fd7991
 
     const loadProposals = async () => {
       try {
@@ -412,7 +438,11 @@ const ProposalList = ({ userRole, onVote }) => {
       }
     };
     loadProposals();
+<<<<<<< HEAD
   },[]);
+=======
+  }, []);
+>>>>>>> d335ffc4d5ec931360f239816c605c64b3fd7991
 
   const activeProposals = proposals.filter((p) => p.status === "active");
   const otherProposals = proposals.filter((p) => p.status !== "active");
