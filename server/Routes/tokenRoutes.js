@@ -27,7 +27,7 @@ tokenRoutes.get("/provide-token", authenticate , admincheck , async (req, res) =
 
     const amount = user.tokens || 0; // from DB
 
-    return res.json({ recipientAddress: roleId, // MetaMask address passed in
+    return res.json({ recipientAddress: roleId, 
         amount,
     });
   } catch (error) {
