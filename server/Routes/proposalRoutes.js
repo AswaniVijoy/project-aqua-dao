@@ -6,13 +6,14 @@ const proposalRoutes = express.Router();
 // Create new proposal
 proposalRoutes.post("/", async (req, res) => {
   try {
-    const { title, amount, plant, fishType, noOfFish, proposer } = req.body;
+    const {id,  title, amount, plant, fishType, noOfFish, proposer } = req.body;
 
-    if (!title || !amount || !plant || !fishType || !noOfFish || !proposer) {
+    if (!id || !title || !amount || !plant || !fishType || !noOfFish || !proposer) {
       return res.status(400).json({ msg: "All fields are required" });
     }
 
     const newProposal = new Proposal({
+      id,
       title,
       amount,
       plant,

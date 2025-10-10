@@ -16,12 +16,11 @@ import {
   Wallet,
 } from "lucide-react";
 import axios from "axios";
-import { mintTokens, delegateTokens, checkVotingPower } from "../../Context";
+import { mintTokens, delegateTokens, checkVotingPower, createProposal, fetchProposals, castVote } from "../../Context";
 
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { ethers } from "ethers";
-import { createAgroProposal } from "../../Context/agroContext";
 
 const getRoleIcon = (role) => {
   switch (role) {
@@ -38,14 +37,22 @@ const getRoleIcon = (role) => {
 
 const getStatusColor = (status) => {
   switch (status) {
+    case "created":
+      return "bg-indigo-100 text-indigo-800 border-indigo-200"; // newly created proposal
     case "active":
-      return "bg-green-100 text-green-800 border-green-200";
-    case "pending":
-      return "bg-yellow-100 text-yellow-800 border-yellow-200";
+      return "bg-green-100 text-green-800 border-green-200"; // voting active
+    case "canceled":
+      return "bg-gray-100 text-gray-800 border-gray-200"; // canceled before execution
+    case "defeated":
+      return "bg-red-100 text-red-800 border-red-200"; // voting failed
+    case "succeeded":
+      return "bg-emerald-100 text-emerald-800 border-emerald-200"; // voting passed
+    case "queued":
+      return "bg-yellow-100 text-yellow-800 border-yellow-200"; // waiting for execution
+    case "expired":
+      return "bg-orange-100 text-orange-800 border-orange-200"; // expired before execution
     case "executed":
       return "bg-blue-100 text-blue-800 border-blue-200";
-    case "rejected":
-      return "bg-red-100 text-red-800 border-red-200";
     default:
       return "bg-gray-100 text-gray-800 border-gray-200";
   }
@@ -189,16 +196,27 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
   const [hasVoted, setHasVoted] = useState(false);
 
   const canVote =
-    userRole?.permissions?.includes("vote") &&
-    proposal.status === "active" &&
-    !hasVoted;
+  ["Admin", "Developer", "Advisor", "DUK", "KBA"].includes(userRole) &&
+  proposal.status === "active" 
 
-  const handleVote = (support) => {
-    if (canVote) {
-      onVote(proposal.id, support);
+  const handleVote = async (support) => {
+    if (hasVoted) return;
+    if (!canVote) return;
+
+    const reason = support
+      ? "I agree with this proposal"
+      : "I don’t agree with this proposal";
+
+    const success = await castVote(proposal.id, support ? 1 : 0, reason);
+    if (success) {
+      toast.success("Your vote has been recorded successfully!");
       setHasVoted(true);
+    } else {
+      toast.error("Voting failed. Please try again.");
     }
   };
+
+
 
   return (
     <div className="dao-proposal-card">
@@ -207,7 +225,7 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
         <div className="flex-1">
           <div className="flex items-center space-x-2 mb-2">
             <h3 className="text-lg font-semibold text-gray-800">
-              {proposal.title}
+              {proposal.description}
             </h3>
             <span
               className={`px-2 py-1 text-xs font-medium rounded-full border ${getStatusColor(
@@ -218,7 +236,7 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
                 proposal.status.slice(1)}
             </span>
           </div>
-          <p className="text-gray-600 text-sm mb-2">{proposal.description}</p>
+          <p className="text-gray-600 text-sm mb-2">{proposal.title}</p>
           <div className="flex items-center text-xs text-gray-500">
             <Users size={12} className="mr-1" />
             <span>Proposed by : {proposal.proposer}</span>
@@ -294,7 +312,7 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
       )}
 
       {/* Voting Buttons */}
-      {canVote && (
+      {canVote && !hasVoted &&(
         <div className="flex space-x-3 mt-4">
           <button
             onClick={() => handleVote(true)}
@@ -371,22 +389,30 @@ const ProposalList = ({ userRole, onVote }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+ 
+  
   useEffect(() => {
-    const fetchProposals = async () => {
+
+    const loadProposals = async () => {
       try {
-        const res = await fetch("http://localhost:8000/proposals");
-        if (!res.ok) throw new Error("Failed to fetch proposals");
-        const data = await res.json();
-        setProposals(data);
+        const data = await fetchProposals();
+        const mappedProposals = data.map((p) => ({
+          ...p,
+          status:
+            typeof p.status === "number"
+              ? ["created", "active","canceled","defeated","succeeded","queued","expired", "executed"][p.status] || "unknown"
+              : p.status,
+        }));
+    
+        setProposals(mappedProposals)
       } catch (err) {
-        console.error("❌ Error fetching proposals:", err);
-        setError("Could not load proposals");
+        setError("Could not load proposals from blockchain");
       } finally {
         setLoading(false);
       }
     };
-    fetchProposals();
-  }, []);
+    loadProposals();
+  },[]);
 
   const activeProposals = proposals.filter((p) => p.status === "active");
   const otherProposals = proposals.filter((p) => p.status !== "active");
@@ -494,7 +520,7 @@ const DAOActivityPanel = ({
 
           // Safely fetch voting power
           try {
-            console.log("Wallet Address :", res.data.walletAddress);
+            
             const { votes } = await checkVotingPower(res.data.walletAddress);
             // ✅ convert here
           const formattedVotes = ethers.formatUnits(votes, 18);
@@ -503,7 +529,7 @@ const DAOActivityPanel = ({
             console.log("Fetched voting power:", votes);
           } catch (err) {
             console.error("Error fetching voting power:", err);
-            setVotingPower(null); // fallback
+            setVotingPower(null);
           }
         }
         } else {
@@ -532,7 +558,7 @@ const DAOActivityPanel = ({
 
       //  Ask backend how much token to mint
       const res = await axios.get("http://localhost:8000/provide-token", {
-        params: { roleId: id }, // send as query param
+        params: { roleId: id }, 
         withCredentials: true,
       });
 
@@ -634,19 +660,8 @@ const DAOActivityPanel = ({
                   return;
                 }
                 try {
-                  const proposalId = Date.now()
-
-                  // Smart contract 
-                await createAgroProposal(
-                  proposalId, 
-                  plant,
-                  fishType,
-                  noOfFish,
-                  amount,
-                  walletAddress,
-                  new Date().toISOString()
-                );
-                toast.success("Proposal stored on-chain!");
+                  const proposalId = await createProposal(plant, fishType, noOfFish, amount, walletAddress, title);
+    toast.success(`Proposal stored on-chain! ID: ${proposalId}`);
 
                 // If smart contract succeeds, call backend
                 

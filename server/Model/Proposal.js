@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 const proposalSchema = new mongoose.Schema({
+  id: { type: String, required: true },
   title: { type: String, required: true },
   amount: { type: Number, required: true },
   plant: { type: String, required: true },
