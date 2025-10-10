@@ -28,15 +28,6 @@ const fetchAgroContract = (signerOrProvider) =>
 
 const fetchGovernContract = (signerOrProvider) =>
   new Contract(GovernContractAddr, GovernContractABI, signerOrProvider);
-//Fetching smart contract
-const fetchGovernTokenContract = (signerOrProvider) =>
-  new Contract(GovTokenAddr, GovernTokenABI, signerOrProvider);
-
-const fetchAgroContract = (signerOrProvider) =>
-  new Contract(AgroContractAddr, AgroContractABI, signerOrProvider);
-
-const fetchGovernContract = (signerOrProvider) =>
-  new Contract(GovernContractAddr, GovernContractABI, signerOrProvider);
 
 export const mintTokens = async (to, amount) => {
   try {
