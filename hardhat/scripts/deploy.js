@@ -34,7 +34,7 @@ async function main() {
   await agroC.waitForDeployment();
   console.log(`AgroContract contract deployed on: ${agroC.target}`);
   
-  const govern= await hre.ethers.deployContract('GovernContract',[govToken.target,timeLock.target,0,1,0]);
+  const govern= await hre.ethers.deployContract('GovernContract',[govToken.target,timeLock.target,10,15,0]);
   await govern.waitForDeployment();
   console.log(`Governance contract deployed on: ${govern.target}`);
   

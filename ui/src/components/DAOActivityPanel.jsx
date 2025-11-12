@@ -16,7 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import axios from "axios";
-import { mintTokens, delegateTokens, checkVotingPower, createProposal, fetchProposals, castVote } from "../../Context";
+import { mintTokens, delegateTokens, checkVotingPower, createProposal, fetchProposals, castVote, queueProposal, executeProposal } from "../../Context";
 
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -107,17 +107,36 @@ const VotingProgress = ({ votesFor, votesAgainst, totalVotes, quorum }) => {
   );
 };
 
+
+
 const ProposalStatusBar = ({ status }) => {
   const steps = [
     "Created",
     "Active",
-    "Successfull or Rejected",
+    "Successfull or Defeated",
     "Que",
     "Executed",
   ];
-  const formattedStatus = status.charAt(0).toUpperCase() + status.slice(1);
-  const currentStep = steps.indexOf(formattedStatus);
-
+  const getStep = (status) => {
+    switch (status?.toLowerCase()) {
+      case "created":
+        return 0;
+      case "active":
+        return 1;
+      case "succeeded":
+      case "defeated":
+        return 2;
+      case "queued":
+        return 3;
+      case "executed":
+        return 4;
+      default:
+        return 0;
+    }
+  };
+  
+  const currentStep = getStep(status);
+  
   return (
     <div className="flex items-center justify-between mt-6 mb-4 relative">
       {steps.map((step, index) => {
@@ -191,9 +210,49 @@ const ProposalStatusBar = ({ status }) => {
     </div>
   );
 };
+       
+
 const ProposalCard = ({ proposal, userRole, onVote }) => {
   const [isExpanded, setIsExpanded] = useState(false);
   const [hasVoted, setHasVoted] = useState(false);
+  const [showModal, setShowModal] = useState(false);
+
+
+  const [formData, setFormData] = useState({
+    noOfShares: "",
+    valuePerShare: "",
+  });
+  
+  const handleSubmitForm = async () => {
+    if (!formData.noOfShares || !formData.valuePerShare) {
+      toast.error("Please fill in all fields");
+      return;
+    }
+  
+    try {
+      const res = await fetch(`http://localhost:8000/marketplace/add`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          proposalId: proposal.id,
+          noOfShares: formData.noOfShares,
+          valuePerShare: formData.valuePerShare,
+        }),
+      });
+  
+      if (!res.ok) throw new Error("Failed to send to marketplace");
+  
+      toast.success("Proposal successfully sent to marketplace!");
+      setShowModal(false);
+      setFormData({ noOfShares: "", valuePerShare: "" });
+    } catch (error) {
+      console.error("Error sending to marketplace:", error);
+      toast.error("Failed to send to marketplace. Try again.");
+      setFormData({ noOfShares: "", valuePerShare: "" });
+    }
+  };
+  
+  
 
   const canVote =
   ["Admin", "Developer", "Advisor", "DUK", "KBA"].includes(userRole) &&
@@ -215,6 +274,45 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
       toast.error("Voting failed. Please try again.");
     }
   };
+  // console.log("Queue Params:", {
+  //   targets: proposal.targets,
+  //   values: proposal.values,
+  //   calldatas: proposal.calldatas,
+  // });
+  
+
+  const handleQueue = async () => {
+    try {
+      console.log("🧩 Normalized proposal before queue:", proposal);
+  
+      const txHash = await queueProposal(
+        proposal.targets,
+        proposal.values,
+        proposal.calldatas,
+        proposal.title || proposal.description
+      );
+  
+      toast.success("✅ Proposal queued!\nTx: " + txHash);
+    } catch (err) {
+      toast.error("❌ Queue failed: " + err.message);
+    }
+  };
+  
+  
+
+  const handleExecute = async () => {
+    try {
+      const txHash = await executeProposal(
+        proposal.targets,
+        proposal.values,
+        proposal.calldatas,
+        proposal.title || proposal.description
+      );
+      alert("🚀 Proposal executed!\nTx: " + txHash);
+    } catch (err) {
+      alert("❌ Execution failed: " + err.message);
+    }
+  };
 
 
 
@@ -225,7 +323,7 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
         <div className="flex-1">
           <div className="flex items-center space-x-2 mb-2">
             <h3 className="text-lg font-semibold text-gray-800">
-              {proposal.description}
+              {proposal.title}
             </h3>
             <span
               className={`px-2 py-1 text-xs font-medium rounded-full border ${getStatusColor(
@@ -236,8 +334,8 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
                 proposal.status.slice(1)}
             </span>
           </div>
-          <p className="text-gray-600 text-sm mb-2">{proposal.title}</p>
-          <div className="flex items-center text-xs text-gray-500">
+        
+          <div className="flex items-center text-xs text-gray-500 mt-4">
             <Users size={12} className="mr-1" />
             <span>Proposed by : {proposal.proposer}</span>
           </div>
@@ -311,6 +409,27 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
         </div>
       )}
 
+
+
+
+{proposal.status === "succeeded" && (
+        <button
+          onClick={handleQueue}
+          className="mt-3 px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600"
+        >
+          Queue Proposal
+        </button>
+      )}
+
+      {proposal.status === "queued" && (
+        <button
+          onClick={handleExecute}
+          className="mt-3 px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+        >
+          Execute Proposal
+        </button>
+      )}
+
       {/* Voting Buttons */}
       {canVote && !hasVoted &&(
         <div className="flex space-x-3 mt-4">
@@ -348,6 +467,80 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
           </div>
         </div>
       )}
+{proposal.status === "executed" && (
+  <>
+    <button
+      onClick={() => setShowModal(true)}
+      className="w-full mt-5 bg-[#576A5E] text-white py-3 rounded-md font-medium transition"
+    >
+      Send to Marketplace
+    </button>
+
+    {showModal && (
+      <div className="fixed inset-0 flex items-center justify-center bg-black/50 z-50">
+        <div className="bg-white rounded-lg shadow-lg p-6 w-full max-w-md">
+          <h2 className="text-lg font-semibold mb-4 text-gray-800">
+            Send to Marketplace
+          </h2>
+
+          {/* Form Fields */}
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">
+                Number of Shares
+              </label>
+              <input
+                type="number"
+                className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-green-500 focus:outline-none"
+                placeholder="Enter number of shares"
+                value={formData.noOfShares}
+                onChange={(e) =>
+                  setFormData({ ...formData, noOfShares: e.target.value })
+                }
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">
+                Value of a Share
+              </label>
+              <input
+                type="number"
+                step="0.01"
+                className="mt-1 w-full border border-gray-300 rounded-md px-3 py-2 focus:ring-2 focus:ring-green-500 focus:outline-none"
+                placeholder="Enter value of one share"
+                value={formData.valuePerShare}
+                onChange={(e) =>
+                  setFormData({ ...formData, valuePerShare: e.target.value })
+                }
+              />
+            </div>
+          </div>
+
+          {/* Buttons */}
+          <div className="flex justify-end space-x-3 mt-6">
+            <button
+              onClick={() => setShowModal(false)}
+              className="px-4 py-2 bg-gray-200 text-gray-700 rounded-md hover:bg-gray-300 transition"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={handleSubmitForm}
+              className="px-4 py-2 bg-green-600 text-white rounded-md hover:bg-green-700 transition"
+            >
+              Submit
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+  </>
+)}
+
+
+
+
     </div>
   );
 };
@@ -389,6 +582,49 @@ const ProposalList = ({ userRole, onVote }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+
+  // useEffect(() => {
+  //   const loadProposals = async () => {
+  //     try {
+  //       const res = await fetch("http://localhost:8000/proposals"); // adjust port if different
+  //       if (!res.ok) throw new Error("Failed to fetch proposals");
+  
+  //       const data = await res.json();
+  
+  //       // Optionally map status codes if stored as numbers in DB
+  //       const mappedProposals = data.map((p) => ({
+  //         ...p,
+  //         status:
+  //           typeof p.status === "number"
+  //             ? [
+  //                 "created",
+  //                 "active",
+  //                 "canceled",
+  //                 "defeated",
+  //                 "succeeded",
+  //                 "queued",
+  //                 "expired",
+  //                 "executed",
+  //               ][p.status] || "unknown"
+  //             : p.status.toLowerCase(),
+              
+  //       }));
+  //       console.log(mappedProposals);
+        
+  
+  //       setProposals(mappedProposals);
+  //     } catch (err) {
+  //       console.error("Error fetching proposals:", err);
+  //       setError("Could not load proposals from backend");
+  //     } finally {
+  //       setLoading(false);
+  //     }
+  //   };
+  
+  //   loadProposals();
+  // }, []);
+  
+
  
   
   useEffect(() => {
@@ -412,12 +648,20 @@ const ProposalList = ({ userRole, onVote }) => {
       }
     };
     loadProposals();
-  },[]);
+  });
 
   const activeProposals = proposals.filter((p) => p.status === "active");
-  const otherProposals = proposals.filter((p) => p.status !== "active");
+  const executedProposals = proposals.filter((p) => p.status === "executed");
+  const otherProposals = proposals.filter(
+    (p) => p.status !== "active" && p.status !== "executed"
+  );
+  
 
-  if (loading) return <p>Loading proposals...</p>;
+  if (loading) return (
+    <div className="flex justify-center items-center py-10 text-gray-500 animate-pulse">
+      Loading proposals...
+    </div>
+  );
   if (error)
     // Error message
     return (
@@ -439,6 +683,21 @@ const ProposalList = ({ userRole, onVote }) => {
         <span className="font-medium">{error}</span>
       </div>
     );
+
+    if (proposals.length === 0)
+      return (
+        <div className="flex flex-col items-center justify-center py-16 px-6 text-center bg-gradient-to-br from-gray-50 to-gray-100 rounded-2xl shadow-inner font-openSans animate-fadeIn">    
+          <h2 className="text-2xl font-semibold text-gray-700 mb-2">
+            No Proposals Found
+          </h2>
+    
+          <p className="text-gray-500 mb-4">
+            Looks like there are no active or past proposals yet.
+          </p>  
+         
+        </div>
+      );
+    
   return (
     <div className="space-y-6">
       {activeProposals.length > 0 && (
@@ -460,6 +719,25 @@ const ProposalList = ({ userRole, onVote }) => {
         </div>
       )}
 
+{executedProposals.length > 0 && (
+  <div>
+    <h3 className="text-lg font-semibold flex items-center text-gray-700 mb-4">
+      <TrendingUp className="mr-2 text-blue-600" size={20} />
+      Executed Proposals ({executedProposals.length})
+    </h3>
+    <div className="space-y-4">
+      {executedProposals.map((proposal) => (
+        <ProposalCard
+          key={proposal.id}
+          proposal={proposal}
+          userRole={userRole}
+          onVote={onVote}
+        />
+      ))}
+    </div>
+  </div>
+)}
+
       {otherProposals.length > 0 && (
         <div>
           <h3 className="text-lg font-semibold flex items-center text-gray-700 mb-4">
@@ -478,12 +756,14 @@ const ProposalList = ({ userRole, onVote }) => {
           </div>
         </div>
       )}
+
+
+
     </div>
   );
 };
 
 const DAOActivityPanel = ({
-  proposals = [],
   onVote = () => {},
   className = "",
 }) => {
@@ -494,13 +774,13 @@ const DAOActivityPanel = ({
   const [fishType, setFishType] = useState("");
   const [noOfFish, setNoOfFish] = useState("");
   const [error, setError] = useState("");
-  const activeProposals = proposals.filter((p) => p.status === "active");
-  const otherProposals = proposals.filter((p) => p.status !== "active");
   const [userRole, setUserRole] = useState(null);
   const [clickedRoles, setClickedRoles] = useState({});
   const [votingPower, setVotingPower] = useState(null);
   const [loadingRoles, setLoadingRoles] = useState({});
   const [walletAddress , setWalletAddress] = useState("");
+  const [loading, setLoading] = useState(false);
+
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -512,6 +792,20 @@ const DAOActivityPanel = ({
         if (res.status === 200 && res.data.role) {
           setUserRole(res.data.role);
           console.log("Fetched user role:", res.data.role);
+
+           //  Fetch provided token status if Admin
+        if (res.data.role === "Admin") {
+          const statusRes = await axios.get("http://localhost:8000/fetch-provided-status", {
+            withCredentials: true,
+          });
+          console.log(statusRes);
+          
+          const roles = {};
+          statusRes.data.forEach((u) => {
+            roles[u.userid] = u.tokenProvided;
+          });
+          setClickedRoles(roles); 
+        }
 
            // ✅ Save wallet address to state
         if (res.data.walletAddress) {
@@ -557,13 +851,13 @@ const DAOActivityPanel = ({
       setLoadingRoles((prev) => ({ ...prev, [id]: true })); // start loading
 
       //  Ask backend how much token to mint
-      const res = await axios.get("http://localhost:8000/provide-token", {
+      const res = await axios.get("http://localhost:8000/fetch-tokenAmount", {
         params: { roleId: id }, 
         withCredentials: true,
       });
 
       const { recipientAddress, amount } = res.data;
-      console.log(recipientAddress, amount);
+      console.log("Recipient Address",recipientAddress,"Amount", amount);
 
       // Mint tokens using your function from Context
       await mintTokens(recipientAddress, amount);
@@ -582,8 +876,14 @@ const DAOActivityPanel = ({
         `${amount} tokens minted & delegated. Voting power: ${votes}, Delegatee: ${delegatee}`
       );
 
-      //Enabling the "Provide 5 Token"
+      await axios.post(
+        "http://localhost:8000/update-token-status",
+        {roleId: id},
+        { withCredentials: true }
+      );
       setClickedRoles((prev) => ({ ...prev, [id]: true }));
+      
+      toast.success(`✅ Token status updated in backend`);
     } catch (err) {
       console.error("Error providing token:", err);
       toast.error(`Something went wrong while providing token   `);
@@ -630,7 +930,7 @@ const DAOActivityPanel = ({
         <div className="flex items-center gap-2">
           <button
             onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-2 bg-gradient-to-r from-indigo-500 to-purple-600 text-white font-medium px-5 py-2 rounded-lg shadow-md hover:from-indigo-600 hover:to-purple-700 transition duration-300"
+            className="inline-flex items-center gap-2 bg-[#4c8a70] hover:bg-[#114F11] text-white font-medium px-5 py-2 rounded-lg shadow-md hover:from-indigo-600 hover:to-purple-700 transition duration-300"
           >
             <Vote size={18} className="text-white" />
             New Proposal
@@ -642,7 +942,7 @@ const DAOActivityPanel = ({
 
       {/* Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center backdrop-blur-sm bg-black/30">
+        <div className="fixed font-openSans inset-0 z-50 flex items-center justify-center  bg-black/30">
           <div className="bg-white rounded-lg shadow-lg p-6 w-full max-w-md relative">
             <button
               className="absolute top-2 right-2 text-gray-400 hover:text-gray-600"
@@ -654,6 +954,7 @@ const DAOActivityPanel = ({
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
+                setLoading(true);
 
                 if (Number(amount) <= 0) {
                   setError("Enter an amount greater than 0");
@@ -715,6 +1016,9 @@ const DAOActivityPanel = ({
                   setError("Something went wrong");
                   toast.error("Something went wrong");
                 }
+                finally {
+                  setLoading(false);
+                }
               }}
               className="space-y-4"
             >
@@ -745,7 +1049,7 @@ const DAOActivityPanel = ({
                   className="w-full border rounded px-3 py-2"
                   required
                 />
-                {error && <p className="text-red-500 text-xs mt-1">{error}</p>}
+               
               </div>
               <div>
                 <label className="block text-sm font-medium mb-1">Plant</label>
@@ -783,25 +1087,66 @@ const DAOActivityPanel = ({
                 />
               </div>
 
+                {error && <p className="text-red-500 text-xs">{error}</p>}
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowModal(false)}
-                  className="px-4 py-2 rounded bg-gray-400 hover:bg-gray-500"
+                  disabled={loading}
+                  className={`px-4 py-2 rounded min-w-[90px] transition-colors duration-200 ${
+                    loading
+                      ? "bg-gray-300 text-gray-500 cursor-not-allowed"
+                      : "bg-gray-400 hover:bg-gray-500 text-white"
+                  }`}
                 >
                   Cancel
                 </button>
+
+
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded bg-blue-500 text-white hover:bg-blue-700"
-                >
-                  Submit
+                  disabled={loading}
+                 className={`px-4 py-2 rounded flex items-center justify-center min-w-[120px] transition-colors duration-200 ${
+      loading
+        ? "bg-green-400 cursor-not-allowed"
+        : "bg-green-700 hover:bg-green-800"
+    } text-white`}
+  >
+                {loading ? (
+            <>
+              <svg
+          className="animate-spin h-5 w-5 mr-2 text-white"
+          xmlns="http://www.w3.org/2000/svg"
+          fill="none"
+          viewBox="0 0 24 24"
+        >
+          <circle
+            className="opacity-25"
+            cx="12"
+            cy="12"
+            r="10"
+            stroke="currentColor"
+            strokeWidth="4"
+          ></circle>
+          <path
+            className="opacity-75"
+            fill="currentColor"
+            d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"
+          ></path>
+        </svg>
+              Processing...
+            </>
+          ) : (
+            "Submit"
+          )}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+
 
       {/* 🔐 Admin Only Section */}
       {userRole === "Admin" && (

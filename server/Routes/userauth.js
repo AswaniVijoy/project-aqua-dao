@@ -4,6 +4,8 @@ import jwt from "jsonwebtoken";
 
 import { User } from "../Model/Schema.js";
 import { authenticate } from "../Middleware/auth.js";
+
+
 const userauth = Router();
 
 userauth.post("/signup", async (req, res) => {

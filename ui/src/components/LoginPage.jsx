@@ -57,7 +57,7 @@ export default function LoginPage() {
       setTimeout(() => {
         navigate("/dashboard");
        
-      }, 2000);
+      }, 1000);
       
     } catch (err) {
       console.error(" Login error:", err.response?.data || err.message);
@@ -132,7 +132,7 @@ export default function LoginPage() {
              {/* Toast container  */}
       <div style={{ padding: "20px" }}>
         {/* Toast container must be included once in your app */}
-        <ToastContainer position="top-right" autoClose={2000} />
+        <ToastContainer position="top-right" autoClose={1000} />
       </div>
       
     </div>

@@ -1,16 +1,21 @@
 require("@nomicfoundation/hardhat-toolbox");
+require("dotenv").config();
 
 /** @type import('hardhat/config').HardhatUserConfig */
+const HOODI_RPC_URL = process.env.HOODI_RPC_URL || "";
+const PRIVATE_KEY = process.env.PRIVATE_KEY || "";
+
 module.exports = {
-  defaultNetwork:'localhost',
-  networks:{
-    localhost:{
-      url:"http://127.0.0.1:8545"
+  defaultNetwork: "localhost",
+  networks: {
+    hoodi: {
+      url: HOODI_RPC_URL,
+      accounts: [PRIVATE_KEY],
+      chainId:  560048, 
     },
-    holskey:{
-      url:"https://eth-holesky.g.alchemy.com/v2/w78nxmxF-ccuxdezBf7qeeAfjKozUIUr",
-      accounts:["597cafae381938f7eab720f4b7c0244772a556f6f1e324b6c44a98440c82ff29"]
-    }
+    localhost: {
+      url: "http://127.0.0.1:8545",
+    },
   },
   solidity: {
     version: "0.8.27",

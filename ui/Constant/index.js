@@ -2,10 +2,11 @@ import {abi as GovernTokenABI} from '../abi/GovernTokenABI.js';
 import {abi as AgroContractABI } from '../abi/AgroContractABI.js';
 import {abi as GovernContractABI} from '../abi/GovernContractABI.js'
 
-const  GovTokenAddr= "0x5FbDB2315678afecb367f032d93F642f64180aa3";
+const GovernContractAddr = '0xf5aedB03F74947892ad23eFE7f7955606A334690'
 
-const AgroContractAddr="0xCf7Ed3AccA5a467e9e704C703E8D87F634fB0Fc9"
+const AgroContractAddr="0x71F0cC12480BC93E7e0Bd245c315939f9EE22F66"
 
-const GovernContractAddr = '0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9'
+
+const  GovTokenAddr= "0xFcAe8470C010BcF09e6a6A66cD4553706d16038E";
 
 export { GovernTokenABI ,GovTokenAddr , AgroContractABI , AgroContractAddr , GovernContractABI , GovernContractAddr}

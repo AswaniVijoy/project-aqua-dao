@@ -35,7 +35,11 @@ export default {
       animation: {
         'pulse-slow': 'pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite',
         'bounce-subtle': 'bounce 2s infinite',
-      }
+      },
+      fontFamily: {
+        openSans: ['"Open Sans"', 'sans-serif'],
+        fugaz: ['"Fugaz One"', 'cursive'],
+      },
     },
   },
   plugins: [],
