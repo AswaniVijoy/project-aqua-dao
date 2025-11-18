@@ -6,7 +6,6 @@ import mongoose from "mongoose";
 
 import { User } from "./Model/Schema.js";
 import { userauth } from "./Routes/userauth.js";
-import { proposalRoutes } from "./Routes/proposalRoutes.js";
 import { tokenRoutes } from "./Routes/tokenRoutes.js";
 
 const app = express();
@@ -24,7 +23,6 @@ app.use(
 );
 
 app.use("/", userauth);
-app.use("/proposals", proposalRoutes);
 app.use("/",tokenRoutes)
 
 app.listen(process.env.PORT, function () {

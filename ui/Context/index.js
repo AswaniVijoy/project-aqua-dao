@@ -82,8 +82,6 @@ export const checkVotingPower = async (account) => {
 //Create proposal
 
 export const createProposal = async (
-
-  
   plant,
   fishType,
   noOfFish,
@@ -120,10 +118,8 @@ export const createProposal = async (
       [agroContract.target], // target contract
       [0], // value
       [transCallData], // calldata
-      title 
+      title
     );
-
-   
 
     // Wait for transaction confirmation
     const receipt = await proposeTx.wait();
@@ -147,15 +143,12 @@ export const createProposal = async (
     let pState = await governContract.state(proposalId);
     console.log(`State of contract: ${pState}`);
 
-    return proposalId.toString(); 
+    return proposalId.toString();
   } catch (err) {
     console.error("❌ Failed to create proposal:", err);
     throw err;
   }
 };
-
-
-
 
 
 
@@ -167,14 +160,16 @@ export const castVote = async (proposalId, support, reason) => {
     await provider.send("eth_requestAccounts", []);
     const signer = await provider.getSigner();
 
-    
     const governContract = fetchGovernContract(signer);
 
     // ✅ now call the function on the instance
     console.log(support);
-    
-    
-    const tx = await governContract.castVoteWithReason(proposalId, support, reason);
+
+    const tx = await governContract.castVoteWithReason(
+      proposalId,
+      support,
+      reason
+    );
     await tx.wait(1);
 
     console.log(
@@ -187,24 +182,32 @@ export const castVote = async (proposalId, support, reason) => {
   }
 };
 
+// fetching the proposals
 
-
- // fetching the proposals 
- 
- export const fetchProposals = async () => {
+export const fetchProposals = async () => {
   try {
     if (!window.ethereum) throw new Error("MetaMask not found");
 
     const provider = new BrowserProvider(window.ethereum);
-    const governContract = new Contract(GovernContractAddr, GovernContractABI, provider);
+    const governContract = new Contract(
+      GovernContractAddr,
+      GovernContractABI,
+      provider
+    );
 
-   
     const filter = governContract.filters.ProposalCreated();
     const events = await governContract.queryFilter(filter, 0, "latest");
 
     const proposals = await Promise.all(
       events.map(async (e) => {
-        const { proposalId, description, proposer, targets, values, calldatas } = e.args;
+        const {
+          proposalId,
+          description,
+          proposer,
+          targets,
+          values,
+          calldatas,
+        } = e.args;
         const state = await governContract.state(proposalId);
         // console.log(state);
 
@@ -217,12 +220,9 @@ export const castVote = async (proposalId, support, reason) => {
           }
         };
 
-
-  
-
         return {
           id: proposalId.toString(),
-          title:description,
+          title: description,
           proposer,
           targets: toPlainArray(targets),
           values: toPlainArray(values),
@@ -240,28 +240,30 @@ export const castVote = async (proposalId, support, reason) => {
   }
 };
 
-
-export const queueProposal = async (targets, values, calldatas, description) => {
+export const queueProposal = async (
+  targets,
+  values,
+  calldatas,
+  description
+) => {
   try {
     const provider = new BrowserProvider(window.ethereum);
     await provider.send("eth_requestAccounts", []);
     const signer = await provider.getSigner();
-    
-    const governor = fetchGovernContract(signer); 
+
+    const governor = fetchGovernContract(signer);
     console.log("🧩 Raw values received in queueProposal:", values);
 
-    
     const cleanValues = Array.isArray(values)
-    ? values.map(v => BigInt(v || 0))
-    : [BigInt(values || 0)];
-  
-      console.log("values after mapping ",cleanValues);
-      
+      ? values.map((v) => BigInt(v || 0))
+      : [BigInt(values || 0)];
 
-    const descriptionHash =  ethers.id(description  || "Default Proposal Description");
+    console.log("values after mapping ", cleanValues);
+
+    const descriptionHash = ethers.id(
+      description || "Default Proposal Description"
+    );
     console.log("📦 Queueing proposal...");
-
-    
 
     const tx = await governor.queue(targets, [0], calldatas, descriptionHash);
     await tx.wait();
@@ -274,16 +276,26 @@ export const queueProposal = async (targets, values, calldatas, description) => 
   }
 };
 
-export const executeProposal = async (targets, values, calldatas, description) => {
+export const executeProposal = async (
+  targets,
+  values,
+  calldatas,
+  description
+) => {
   try {
     const provider = new BrowserProvider(window.ethereum);
     await provider.send("eth_requestAccounts", []);
     const signer = await provider.getSigner();
-    
+
     const governor = fetchGovernContract(signer);
 
     console.log("🚀 Executing proposal...");
-    const tx = await governor.execute(targets, [0], calldatas, ethers.id(description));
+    const tx = await governor.execute(
+      targets,
+      [0],
+      calldatas,
+      ethers.id(description)
+    );
     await tx.wait();
 
     console.log("✅ Proposal executed successfully!");
@@ -291,5 +303,34 @@ export const executeProposal = async (targets, values, calldatas, description) =
   } catch (err) {
     console.error("❌ Error executing proposal:", err);
     throw err;
+  }
+};
+
+export const getAgroData = async (id) => {
+  try {
+    if (!window.ethereum) throw new Error("MetaMask not found");
+
+    const provider = new ethers.BrowserProvider(window.ethereum);
+    const contract = new ethers.Contract(
+      AgroContractAddr,
+      AgroContractABI,
+      provider
+    );
+
+    const agroData = await contract.Agro(id);
+
+    const formattedData = {
+      plant: agroData.plant,
+      fish: agroData.fish,
+      fishcount: agroData.fishcount,
+      expense: agroData.expense.toString(),
+      proposer: agroData.proposer,
+      date: agroData.date,
+    };
+
+    return formattedData;
+  } catch (err) {
+    console.error("❌ Failed to fetch Agro data:", err);
+    return false;
   }
 };
