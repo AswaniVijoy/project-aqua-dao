@@ -20,22 +20,30 @@ A decentralized governance platform for managing and tracking aquaponics farming
 ## 🏗️ Tech Stack
 
 ### Frontend
-- React.js  
-- Tailwind CSS  
-- Ethers.js  
-- MetaMask Wallet Integration  
+<p align="left">
+  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/react/react-original.svg" alt="react" width="50" height="50"/>
+  <img src="https://www.vectorlogo.zone/logos/tailwindcss/tailwindcss-icon.svg" alt="tailwind" width="50" height="50"/>
+  <img src="https://raw.githubusercontent.com/rahulbanerjee26/githubAboutMeGenerator/main/icons/javascript.svg" alt="javascript" width="50" height="50"/>
+  <img src="https://raw.githubusercontent.com/rahulbanerjee26/githubAboutMeGenerator/main/icons/metamask.svg" alt="metamask" width="50" height="50"/>
+</p>
 
 ### Smart Contracts
-- Solidity  
-- Hardhat
-- OpenZeppelin
+<p align="left">
+  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/solidity/solidity-original.svg" alt="solidity" width="50" height="50"/>
+  <img src="https://raw.githubusercontent.com/rahulbanerjee26/githubAboutMeGenerator/main/icons/hardhat.svg" alt="hardhat" width="50" height="50"/>
+  <img src="https://avatars.githubusercontent.com/u/695035?v=4" alt="openzeppelin" width="50" height="50"/>
+</p>
 
 ### Backend
-- Node.js  
-- Express  
+<p align="left">
+  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/nodejs/nodejs-original.svg" alt="node" width="50" height="50"/>
+  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/express/express-original.svg" alt="express" width="50" height="50"/>
+</p>
 
 ### Database
-- MongoDB  
+<p align="left">
+  <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/mongodb/mongodb-original.svg" alt="mongodb" width="50" height="50"/>
+</p>
 
 ## 🗳️ Governance Flow
 1. Create Proposal  
@@ -78,7 +86,6 @@ SECRET_KEY= your_jwt_secret
 
 
 ```
-
 
 
 *** Hardhat : ***
