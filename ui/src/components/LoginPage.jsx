@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
+import { ToastContainer, toast } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 export default function LoginPage() {
   const [walletAddress, setWalletAddress] = useState("");
@@ -28,7 +30,7 @@ export default function LoginPage() {
     }
   }, [location.state?.wallet]);
 
-  const handleSubmit =  async (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     // validate password
@@ -49,20 +51,22 @@ export default function LoginPage() {
         { withCredentials: true } // send/receive cookies
       );
 
-      alert(res.data); // "Logged in Successfully"
+     
+      toast.success("Login Successfull");
       console.log(" Login success:", res.data);
-
-      // redirect after login
-      navigate("/dashboard");
+      setTimeout(() => {
+        navigate("/dashboard");
+       
+      }, 1000);
+      
     } catch (err) {
       console.error(" Login error:", err.response?.data || err.message);
-      alert(err.response?.data || "Login failed");
+      toast.error(`Login Failed: ${err.response?.data || err.message}`);
     }
 
     // reset password field only (wallet stays)
     setPassword("");
   };
-
 
   return (
     <div className="flex items-center justify-center min-h-screen bg-gradient-to-r from-gray-100 to-blue-100 px-4">
@@ -91,7 +95,8 @@ export default function LoginPage() {
               type="text"
               placeholder="Wallet Address"
               value={walletAddress}
-              readOnly
+              onChange={(e) => setWalletAddress(e.target.value)} // allow editing
+              // readOnly
               className="w-full px-4 m-4 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500"
             />
 
@@ -123,6 +128,13 @@ export default function LoginPage() {
           </form>
         </div>
       </div>
+
+             {/* Toast container  */}
+      <div style={{ padding: "20px" }}>
+        {/* Toast container must be included once in your app */}
+        <ToastContainer position="top-right" autoClose={1000} />
+      </div>
+      
     </div>
   );
 }

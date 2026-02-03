@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 
 import { User } from "../Model/Schema.js";
 import { authenticate } from "../Middleware/auth.js";
+
 const userauth = Router();
 
 userauth.post("/signup", async (req, res) => {
@@ -46,18 +47,18 @@ userauth.post("/login", async (req, res) => {
     if (!result) {
       res.status(400).send("Enter valid Username");
     } else {
-      console.log(result.password);
+      console.log(result);
       const valid = await bcrypt.compare(password, result.password); //comparing login password and sign up password
       console.log(valid);
 
       if (valid) {
         const token = jwt.sign(
-          {  UserId: result._id,
+          {  walletAddress: result.userid,
             role:result.role},
           process.env.SECRET_KEY,
           { expiresIn: "24h" }
         );
-        console.log(token);
+      
         res.cookie("authToken", token, {
           httpOnly: true,
         });
@@ -68,7 +69,8 @@ userauth.post("/login", async (req, res) => {
         res.status(401).send("Unauthorised Access");
       }
     }
-  } catch {
+  } catch(error) {
+    console.error("Internal Server Error");
     res.status(500).send("Internal Server Error");
   }
 });
@@ -79,7 +81,7 @@ userauth.post("/login", async (req, res) => {
 userauth.get('/check-auth', authenticate, (req, res) => {
   try {
     // The authenticate middleware will set `req.user` and `req.role`
-    return res.status(200).json({ role: req.role });
+    return res.status(200).json({ role: req.role , walletAddress:req.user});
   } catch (error) {
     console.error('Error checking auth status:', error);
     return res.status(500).send('Internal Server Error');
