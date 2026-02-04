@@ -563,7 +563,8 @@ const UserRoleCard = ({ role, votingPower, className = "" }) => {
           <p className="text-xs font-medium">Token Balance:</p>
         </div>
         <span className="px-2 py-1 bg-aqua-100 text-aqua-700 text-xs rounded-md">
-          {votingPower ?? 0} GT
+          {votingPower ?? 0} AT
+          {/* console.log("Voting Power in Role Card:", votingPower) */}
         </span>
       </div>
     </div>
@@ -743,6 +744,8 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
   const [loadingRoles, setLoadingRoles] = useState({});
   const [walletAddress, setWalletAddress] = useState("");
   const [loading, setLoading] = useState(false);
+  const [govUsers, setGovUsers] = useState([]);
+
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -807,6 +810,18 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
     };
 
     checkAuth();
+  }, []);
+
+  useEffect(() => {
+    const fetchUsers = async () => {
+      const res = await axios.get(
+        "http://localhost:8000/governance-users",
+        { withCredentials: true }
+      );
+      setGovUsers(res.data);
+    };
+
+    fetchUsers();
   }, []);
 
   const handleProvideToken = async ({ name, id }) => {
@@ -935,9 +950,10 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
                   );
                   toast.success(`Proposal stored on-chain! ID: ${proposalId}`);
 
-                  // const newProposal = await res.json();
-                  console.log("✅ Proposal Created:", newProposal);
-                  toast.success("✅ Proposal Created:", newProposal);
+                  //const newProposal = await res.json();
+
+                  console.log("✅ Proposal Created:", proposalId);
+                  toast.success("✅ Proposal Created:", proposalId);
 
                   // reset form
                   setTitle("");
@@ -1080,7 +1096,7 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
       )}
 
       {/* 🔐 Admin Only Section */}
-      {userRole === "Admin" && (
+      {/* {userRole === "Admin" && (
         <div className="bg-white border border-gray-300 rounded-xl p-6 shadow-xl">
           <h3 className="text-lg font-semibold text-gray-800 mb-6">
             Admin Controls
@@ -1106,14 +1122,14 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
                 {!clickedRoles[id] ? (
                   <button
                     onClick={() => handleProvideToken({ name, id })}
-                    disabled={loadingRoles[id]}
+                    disabled={loadingRoles[user.userid]}
                     className={`px-4 py-1.5 text-xs font-medium rounded-lg text-white transition ${
-                      loadingRoles[id]
+                      loadingRoles[user.userid]
                         ? "bg-gray-400 cursor-not-allowed"
                         : "bg-green-500 hover:bg-green-600"
                     }`}
                   >
-                    {loadingRoles[id] ? (
+                    {loadingRoles[user.userid] ? (
                       <svg
                         className="animate-spin h-4 w-4 mx-auto text-white"
                         xmlns="http://www.w3.org/2000/svg"
@@ -1141,6 +1157,79 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
                 ) : (
                   <button
                     onClick={() => handleProvideFiveToken({ name, id })}
+                    className="bg-purple-500 hover:bg-purple-600 px-4 py-1.5 text-xs font-medium rounded-lg text-white transition"
+                  >
+                    Provide 5 Governance Token
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )} */}
+
+      {userRole === "Admin" && (
+        <div className="bg-white border border-gray-300 rounded-xl p-6 shadow-xl">
+          <h3 className="text-lg font-semibold text-gray-800 mb-6">
+            Admin Controls
+          </h3>
+
+          <div className="grid gap-4">
+            {govUsers.map((user) => (
+              <div
+                key={user.userid}
+                className="flex items-center justify-between bg-gray-50 p-3 rounded-lg shadow-sm hover:shadow-md transition"
+              >
+                <span className="text-sm font-medium text-gray-700">
+                  {user.role}
+                </span>
+                {!user.tokenProvided ? (
+                  <button
+                    onClick={() => handleProvideToken({ 
+                      name: user.role,
+                      id: user.userid, // WALLET ADDRESS 
+                      })
+                    }
+                    disabled={loadingRoles[user.userid]}
+                    className={`px-4 py-1.5 text-xs font-medium rounded-lg text-white transition ${
+                      loadingRoles[user.userid]
+                        ? "bg-gray-400 cursor-not-allowed"
+                        : "bg-green-500 hover:bg-green-600"
+                    }`}
+                  >
+                    {loadingRoles[user.userid] ? (
+                      <svg
+                        className="animate-spin h-4 w-4 mx-auto text-white"
+                        xmlns="http://www.w3.org/2000/svg"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                      >
+                        <circle
+                          className="opacity-25"
+                          cx="12"
+                          cy="12"
+                          r="10"
+                          stroke="currentColor"
+                          strokeWidth="4"
+                        ></circle>
+                        <path
+                          className="opacity-75"
+                          fill="currentColor"
+                          d="M4 12a8 8 0 018-8v8H4z"
+                        ></path>
+                      </svg>
+                    ) : (
+                      "Provide Governance Token"
+                    )}
+                  </button>
+                ) : (
+                  <button
+                    onClick={() => 
+                      handleProvideFiveToken({ 
+                        name: user.role,
+                        id: user.userid, 
+                      })
+                    }
                     className="bg-purple-500 hover:bg-purple-600 px-4 py-1.5 text-xs font-medium rounded-lg text-white transition"
                   >
                     Provide 5 Governance Token

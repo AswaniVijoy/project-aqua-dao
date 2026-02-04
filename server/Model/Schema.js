@@ -10,3 +10,5 @@ const userdetails = new Schema({
 const User = model ('UserDetails',userdetails)
  
 export {User}
+
+

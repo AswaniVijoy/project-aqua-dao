@@ -6,7 +6,7 @@ import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import  "@openzeppelin/contracts/access/Ownable.sol";
 
 contract GovToken is  ERC20Votes,ERC20Permit,Ownable {
-    constructor(address initialOwner) ERC20("AgroToken", "AT") ERC20Permit("GovToken") Ownable(initialOwner) {
+    constructor(address initialOwner) ERC20("AgroToken", "AT") ERC20Permit("AgroToken") Ownable(initialOwner) {
         _mint(initialOwner, 1000 * 10 ** decimals());
     }
 

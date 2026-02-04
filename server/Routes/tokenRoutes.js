@@ -5,6 +5,20 @@ import admincheck from "../Middleware/adminCheck.js";
 
 const tokenRoutes = Router();
 
+const getGovernanceUsers = async (req, res) => {
+  try {
+    const users = await User.find(
+      { role: { $in: ["Developer", "Advisor", "KBA", "DUK"] } },
+      { userid: 1, role: 1, tokenProvided: 1, _id: 0 }
+    );
+
+    res.json(users);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to fetch users" });
+  }
+};
+
+tokenRoutes.get("/governance-users", authenticate, admincheck, getGovernanceUsers);
 
 tokenRoutes.get("/fetch-tokenAmount", authenticate , admincheck , async (req, res) => {
   try {

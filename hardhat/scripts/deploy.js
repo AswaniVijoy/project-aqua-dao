@@ -3,7 +3,7 @@
 //
 // You can also run a script with `npx hardhat run <script>`. If you do that, Hardhat
 // will compile your contracts, add the Hardhat Runtime Environment's members to the
-// global scope, and execute the script. 
+// global scope, and execute the script.
 const hre = require("hardhat");
 const fs= require('fs');
 
@@ -21,7 +21,7 @@ async function main() {
   let votes = await govToken.getVotes(deployer.address);
   console.log(`Votes allocated to ${deployer.address} : ${votes}`);
 
-  const response= await govToken.delegate(deployer.address);
+  const response= await govToken.delegate(deployer.address); 
   await response.wait(1);
   votes = await govToken.getVotes(deployer.address);
   console.log(`Votes allocated to ${deployer.address} after delegation : ${votes}`);
@@ -32,11 +32,11 @@ async function main() {
   
   const agroC= await hre.ethers.deployContract('AgroContract',[timeLock.target]);
   await agroC.waitForDeployment();
-  console.log(`AgroContract contract deployed on: ${agroC.target}`);
+  console.log(`AgroContract deployed on: ${agroC.target}`);
   
-  const govern= await hre.ethers.deployContract('GovernContract',[govToken.target,timeLock.target,0,1,0]);
+  const govern= await hre.ethers.deployContract('GovernContract',[govToken.target,timeLock.target,10,15,0]);
   await govern.waitForDeployment();
-  console.log(`Governance contract deployed on: ${govern.target}`);
+  console.log(`GovernContract deployed on: ${govern.target}`);
   
   const PROPOSER_ROLE= await timeLock.PROPOSER_ROLE();
   const EXECUTOR_ROLE = await timeLock.EXECUTOR_ROLE();
@@ -47,20 +47,23 @@ async function main() {
 
   const YieldT = await hre.ethers.deployContract("YieldToken",[deployer.address,1000])
   await YieldT.waitForDeployment();
-  console.log("Yiled Token Address",YieldT.target)
+  console.log("YieldToken Address",YieldT.target)
   const FarmT = await hre.ethers.deployContract("FarmToken",[deployer.address])
   await FarmT.waitForDeployment();
   const FarmMarket = await hre.ethers.deployContract("AgriShare1155",[YieldT.target])
   await FarmMarket.waitForDeployment();
   
-  console.log("Farm Token Address",FarmT.target)
+  console.log("FarmToken Address",FarmT.target)
   console.log("FarmMarketplace Address",FarmMarket.target)
   
   saveAddresses({
-    GovTokenAddr: govToken.target,
+    GovernTokenAddr: govToken.target,
     TimeLockAddr: timeLock.target,
-    AgroAddr: agroC.target,
-    GovernorContractAddr: govern.target
+    AgroContractAddr: agroC.target,
+    GovernContractAddr: govern.target,
+    YieldTokenAddr: YieldT.target,
+    FarmTokenAddr: FarmT.target,
+    FarmMarketplaceAddr: FarmMarket.target
 });
   
 }
