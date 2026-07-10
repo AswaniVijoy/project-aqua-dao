@@ -7,6 +7,9 @@ import mongoose from "mongoose";
 import { User } from "./Model/Schema.js";
 import { userauth } from "./Routes/userauth.js";
 import { tokenRoutes } from "./Routes/tokenRoutes.js";
+import { proposalRoutes } from "./Routes/proposalRoutes.js";
+import { marketplaceRoutes } from "./Routes/marketplaceRoutes.js"; 
+import { yieldTokenRoutes } from "./Routes/yieldTokenRoutes.js";
 
 const app = express();
 dotenv.config();
@@ -23,7 +26,10 @@ app.use(
 );
 
 app.use("/", userauth);
-app.use("/",tokenRoutes)
+app.use("/",tokenRoutes);
+app.use("/", proposalRoutes);
+app.use("/", marketplaceRoutes);
+app.use("/", yieldTokenRoutes);
 
 app.listen(process.env.PORT, function () {
   console.log(`Server is listening at ${process.env.PORT}`);
@@ -45,11 +51,11 @@ mongoose
 async function setDefaultUsers() {
   try {
     const defaultUsers = [
-      { userid: "0x982467548ade96e6f37ab6cb908ec47cd92c3ba8", password: "12345678", role: "Admin" },
-      { userid: "0x29cd7e04879a4d1bf04dd430721430d82d8a9b8b", password: "12345678", role: "Developer", tokens: 10 },
-      { userid: "03", password: "12345678", role: "Advisor" , tokens: 1000 },
-      { userid: "04", password: "12345678", role: "DUK", tokens: 300 },
-      { userid: "05", password: "12345678", role: "KBA", tokens: 300 },
+      { userid: "0x64613ecB8ec473b5c258A896f987469e54f608C6", password: "12345678", role: "Admin" },
+      { userid: "0x89713757BC39b9Eb0fDA5da2978C45E86dbE2EE1", password: "12345678", role: "Developer", tokens: 10 },
+      { userid: "0xc1C143084AC4E2C11CD8Db67D029F6dda3f2dDde", password: "12345678", role: "Advisor" , tokens: 1000 },
+      { userid: "0x5fEDD78D828038cC0a7d99c2fa836bD0e2Ab8c20", password: "12345678", role: "DUK", tokens: 300 },
+      { userid: "0x9fEe857c9D2649Fd2985ed2F1880A5EcC0aC096c", password: "12345678", role: "KBA", tokens: 300 },
     ];
 
     for (let user of defaultUsers) {

@@ -1,4 +1,5 @@
 import { BrowserProvider, Contract, ethers } from "ethers";
+import axios from "axios";
 
 //INTERNAL IMPORTS
 import {
@@ -8,6 +9,11 @@ import {
   AgroContractABI,
   GovernContractAddr,
   GovernContractABI,
+  GovernorDeployBlock,
+  YieldTokenABI,
+  YieldTokenAddr,
+  MarketplaceABI,
+  MarketplaceAddr,
 } from "../Constant/index";
 
 //Fetching smart contract
@@ -20,40 +26,93 @@ const fetchAgroContract = (signerOrProvider) =>
 const fetchGovernContract = (signerOrProvider) =>
   new Contract(GovernContractAddr, GovernContractABI, signerOrProvider);
 
+const fetchYieldTokenContract = (signerOrProvider) =>
+  new Contract(YieldTokenAddr, YieldTokenABI, signerOrProvider);
+
+const fetchMarketplaceContract = (signerOrProvider) =>
+  new Contract(MarketplaceAddr, MarketplaceABI, signerOrProvider);
+
+export const getUnitOnChainData = async (unitId) => {
+  try {
+    const provider = new BrowserProvider(window.ethereum);
+    const contract = fetchMarketplaceContract(provider);
+    const unit = await contract.units(unitId);
+
+    return {
+      totalShares: Number(unit.totalShares),
+      pricePerShare: Number(unit.pricePerShare),
+      soldShares: Number(unit.soldShares),
+      active: unit.active,
+    };
+  } catch (err) {
+    console.error(`Could not fetch on-chain data for unit ${unitId}:`, err);
+    return null;
+  }
+};
+
+export const getMySharesAcrossUnits = async (account) => {
+  try {
+    const res = await axios.get("http://localhost:8000/marketplace");
+    const allUnits = res.data;
+
+    const provider = new BrowserProvider(window.ethereum);
+    const contract = fetchMarketplaceContract(provider);
+
+    const owned = await Promise.all(
+      allUnits.map(async (u) => {
+        try {
+          const balance = await contract.balanceOf(account, u.unitId);
+          return {
+            unitId: u.unitId,
+            title: u.title,
+            pricePerShare: u.pricePerShare,
+            balance: Number(balance),
+          };
+        } catch (err) {
+          console.error(`Could not check balance for unit ${u.unitId}:`, err);
+          return null;
+        }
+      })
+    );
+
+    // Only keep units where this wallet actually holds shares
+    return owned.filter((u) => u && u.balance > 0);
+  } catch (err) {
+    console.error("❌ Failed to fetch owned shares:", err);
+    return [];
+  }
+};
+
 export const mintTokens = async (to, amount) => {
   try {
-    // Connect to MetaMask
     const provider = new BrowserProvider(window.ethereum);
-    await provider.send("eth_requestAccounts", []); // prompt user wallet connect
+    await provider.send("eth_requestAccounts", []);
     const signer = await provider.getSigner();
 
     const contract = fetchGovernTokenContract(signer);
 
-    // Convert amount to wei (because ERC20 works in smallest unit)
     const decimals = await contract.decimals();
     const tokenAmount = BigInt(amount) * 10n ** BigInt(decimals);
 
-    // Call mint function
     const tx = await contract.mint(to, tokenAmount);
     console.log("Transaction sent:", tx.hash);
 
-    // Wait for confirmation
     await tx.wait();
     console.log(`✅ Minted ${amount} tokens to ${to}`);
   } catch (err) {
     console.error("❌ Mint failed:", err);
+    throw err; // ✅ now propagates so callers know it failed
   }
 };
 
 export const delegateTokens = async (delegatee) => {
   try {
     const provider = new BrowserProvider(window.ethereum);
-    await provider.send("eth_requestAccounts", []); // prompt wallet
+    await provider.send("eth_requestAccounts", []);
     const signer = await provider.getSigner();
 
     const contract = fetchGovernTokenContract(signer);
 
-    // Call delegate function (delegate to self or another address)
     const tx = await contract.delegate(delegatee);
     console.log("Delegating to:", delegatee, "tx:", tx.hash);
 
@@ -61,6 +120,7 @@ export const delegateTokens = async (delegatee) => {
     console.log(`✅ Delegated votes to ${delegatee}`);
   } catch (err) {
     console.error("❌ Delegate failed:", err);
+    throw err; // ✅ now propagates so callers know it failed
   }
 };
 
@@ -69,17 +129,15 @@ export const checkVotingPower = async (account) => {
     const provider = new BrowserProvider(window.ethereum);
     const contract = fetchGovernTokenContract(provider);
 
-    // Get votes
     const votes = await contract.getVotes(account);
     console.log(`🗳 Voting power of ${account}:`, votes.toString());
 
     return { votes: votes.toString() };
   } catch (err) {
     console.error("❌ Failed to fetch voting power:", err);
+    return { votes: "0" };
   }
 };
-
-//Create proposal
 
 export const createProposal = async (
   plant,
@@ -99,7 +157,6 @@ export const createProposal = async (
     const agroContract = fetchAgroContract(signer);
     const governContract = fetchGovernContract(signer);
 
-    // Prepare transaction data for Agro contract
     const transCallData = agroContract.interface.encodeFunctionData(
       "registerAgro",
       [
@@ -113,18 +170,15 @@ export const createProposal = async (
       ]
     );
 
-    // Create proposal
     const proposeTx = await governContract.propose(
-      [agroContract.target], // target contract
-      [0], // value
-      [transCallData], // calldata
+      [agroContract.target],
+      [0],
+      [transCallData],
       title
     );
 
-    // Wait for transaction confirmation
     const receipt = await proposeTx.wait();
 
-    // Parse logs manually to get ProposalCreated event
     const logs = receipt.logs
       .map((log) => {
         try {
@@ -143,14 +197,18 @@ export const createProposal = async (
     let pState = await governContract.state(proposalId);
     console.log(`State of contract: ${pState}`);
 
-    return proposalId.toString();
+    return {
+      proposalId: proposalId.toString(),
+      targets: [agroContract.target],
+      values: ["0"],
+      calldatas: [transCallData],
+    };
+
   } catch (err) {
     console.error("❌ Failed to create proposal:", err);
     throw err;
   }
 };
-
-
 
 export const castVote = async (proposalId, support, reason) => {
   try {
@@ -162,7 +220,6 @@ export const castVote = async (proposalId, support, reason) => {
 
     const governContract = fetchGovernContract(signer);
 
-    // ✅ now call the function on the instance
     console.log(support);
 
     const tx = await governContract.castVoteWithReason(
@@ -182,8 +239,6 @@ export const castVote = async (proposalId, support, reason) => {
   }
 };
 
-// fetching the proposals
-
 export const fetchProposals = async () => {
   try {
     if (!window.ethereum) throw new Error("MetaMask not found");
@@ -196,10 +251,23 @@ export const fetchProposals = async () => {
     );
 
     const filter = governContract.filters.ProposalCreated();
-    const events = await governContract.queryFilter(filter, 0, "latest");
+
+    const latestBlock = await provider.getBlockNumber();
+    const CHUNK_SIZE = 10; // Alchemy free tier's eth_getLogs limit
+
+    let allEvents = [];
+    for (
+      let start = GovernorDeployBlock;
+      start <= latestBlock;
+      start += CHUNK_SIZE
+    ) {
+      const end = Math.min(start + CHUNK_SIZE - 1, latestBlock);
+      const chunkEvents = await governContract.queryFilter(filter, start, end);
+      allEvents = allEvents.concat(chunkEvents);
+    }
 
     const proposals = await Promise.all(
-      events.map(async (e) => {
+      allEvents.map(async (e) => {
         const {
           proposalId,
           description,
@@ -209,7 +277,6 @@ export const fetchProposals = async () => {
           calldatas,
         } = e.args;
         const state = await governContract.state(proposalId);
-        // console.log(state);
 
         const toPlainArray = (field) => {
           if (!field) return [];
@@ -232,14 +299,111 @@ export const fetchProposals = async () => {
       })
     );
 
-    // console.log("📜 All proposals fetched from events:", proposals);
     return proposals;
   } catch (err) {
     console.error("❌ Failed to fetch proposals:", err);
     return [];
   }
 };
+export const fetchProposalsFromDB = async () => {
+  try {
+    const res = await axios.get("http://localhost:8000/proposals");
+    const dbProposals = res.data;
 
+    if (!window.ethereum) throw new Error("MetaMask not found");
+    const provider = new BrowserProvider(window.ethereum);
+    const governContract = new Contract(
+      GovernContractAddr,
+      GovernContractABI,
+      provider
+    );
+
+    const proposals = await Promise.all(
+      dbProposals.map(async (p) => {
+        let status = 0;
+        let votesFor = 0;
+        let votesAgainst = 0;
+
+        try {
+          status = await governContract.state(p.id);
+        } catch (err) {
+          console.error(`Could not fetch state for proposal ${p.id}:`, err);
+        }
+
+        try {
+          const [againstVotes, forVotes] = await governContract.proposalVotes(p.id);
+          votesFor = Number(ethers.formatUnits(forVotes, 18));
+          votesAgainst = Number(ethers.formatUnits(againstVotes, 18));
+        } catch (err) {
+          console.error(`Could not fetch votes for proposal ${p.id}:`, err);
+        }
+
+      let quorum = 0;
+try {
+  const snapshotBlock = await governContract.proposalSnapshot(p.id);
+  const quorumRaw = await governContract.quorum(snapshotBlock);
+  quorum = Number(ethers.formatUnits(quorumRaw, 18));
+} catch (err) {
+  console.error(`Could not fetch quorum for proposal ${p.id}:`, err);
+}
+
+let timeLeft = "N/A";
+let hasVoted = false;
+try {
+  const deadlineBlock = await governContract.proposalDeadline(p.id);
+  const currentBlock = await provider.getBlockNumber();
+  const blocksLeft = Number(deadlineBlock) - currentBlock;
+
+  if (blocksLeft <= 0) {
+    timeLeft = "Voting closed";
+  } else {
+    const secondsLeft = blocksLeft * 12; // Hoodi ~12 sec/block
+    const minutes = Math.floor(secondsLeft / 60);
+    timeLeft = minutes > 0 ? `${minutes} min` : `${secondsLeft} sec`;
+  }
+} catch (err) {
+  console.error(`Could not fetch deadline for proposal ${p.id}:`, err);
+}
+
+try {
+  const account = await window.ethereum.request({ method: "eth_accounts" });
+  if (account && account[0]) {
+    hasVoted = await governContract.hasVoted(p.id, account[0]);
+  }
+} catch (err) {
+  console.error(`Could not check hasVoted for proposal ${p.id}:`, err);
+}
+
+return {
+  id: p.id,
+  title: p.title,
+  proposer: p.proposer,
+  targets: p.targets || [],
+  values: p.values || [],
+  calldatas: p.calldatas || [],
+  status: Number(status),
+  votesFor,
+  votesAgainst,
+  totalVotes: votesFor + votesAgainst,
+  quorum,
+  timeLeft,
+  hasVoted,
+  proposedChanges: {
+    Plant: p.plant,
+    "Fish Type": p.fishType,
+    "Number of Fish": p.noOfFish,
+    "Amount (INR)": p.amount,
+  },
+};
+      })
+    );
+
+    return proposals;
+  } catch (err) {
+    console.error("❌ Failed to fetch proposals from backend:", err);
+    return [];
+  }
+};
 export const queueProposal = async (
   targets,
   values,
@@ -332,5 +496,104 @@ export const getAgroData = async (id) => {
   } catch (err) {
     console.error("❌ Failed to fetch Agro data:", err);
     return false;
+  }
+};
+
+// Admin-only: mint YieldToken to a wallet (needed before anyone can buy marketplace shares)
+export const mintYieldToken = async (to, amount) => {
+  try {
+    const provider = new BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    const signer = await provider.getSigner();
+    const contract = fetchYieldTokenContract(signer);
+
+    const decimals = await contract.decimals(); // YieldToken uses 2 decimals, not 18
+    const tokenAmount = BigInt(amount) * 10n ** BigInt(decimals);
+
+    const tx = await contract.mint(to, tokenAmount);
+    await tx.wait();
+    console.log(`✅ Minted ${amount} YieldToken to ${to}`);
+  } catch (err) {
+    console.error("❌ YieldToken mint failed:", err);
+    throw err;
+  }
+};
+
+// Admin-only: create a new marketplace unit for an executed proposal
+export const createMarketplaceUnit = async (totalShares, pricePerShare, farmerAddress) => {
+  try {
+    const provider = new BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    const signer = await provider.getSigner();
+    const contract = fetchMarketplaceContract(signer);
+
+    const tx = await contract.createUnit(totalShares, pricePerShare, farmerAddress);
+    const receipt = await tx.wait();
+
+    const logs = receipt.logs
+      .map((log) => {
+        try {
+          return contract.interface.parseLog(log);
+        } catch {
+          return null;
+        }
+      })
+      .filter((log) => log && log.name === "UnitCreated");
+
+    if (logs.length === 0) throw new Error("UnitCreated event not found");
+
+    const unitId = logs[0].args.unitId;
+    console.log("✅ Marketplace unit created, unitId:", unitId.toString());
+
+    return unitId.toString();
+  } catch (err) {
+    console.error("❌ Failed to create marketplace unit:", err);
+    throw err;
+  }
+};
+
+// Buying shares is a two-step process: approve, then buy
+export const buyMarketplaceShares = async (unitId, shareAmount, pricePerShare) => {
+  try {
+    const provider = new BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    const signer = await provider.getSigner();
+
+    const yieldToken = fetchYieldTokenContract(signer);
+    const marketplace = fetchMarketplaceContract(signer);
+
+    const cost = BigInt(shareAmount) * BigInt(pricePerShare);
+
+    // Step 1: approve the marketplace to pull the cost from the buyer's YieldToken balance
+    const approveTx = await yieldToken.approve(MarketplaceAddr, cost);
+    await approveTx.wait();
+    console.log("✅ Approved marketplace to spend YieldToken");
+
+    // Step 2: actually buy the shares
+    const buyTx = await marketplace.buyShares(unitId, shareAmount);
+    const receipt = await buyTx.wait();
+    console.log("✅ Shares purchased, tx:", receipt.hash);
+    return receipt.hash;
+  } catch (err) {
+    console.error("❌ Failed to buy shares:", err);
+    throw err;
+  }
+};
+
+// Farmer-only: withdraw collected funds for their unit
+export const withdrawMarketplaceFunds = async (unitId) => {
+  try {
+    const provider = new BrowserProvider(window.ethereum);
+    await provider.send("eth_requestAccounts", []);
+    const signer = await provider.getSigner();
+    const contract = fetchMarketplaceContract(signer);
+
+    const tx = await contract.withdrawFunds(unitId);
+    const receipt = await tx.wait();
+    console.log("✅ Funds withdrawn, tx:", receipt.hash);
+    return receipt.hash;
+  } catch (err) {
+    console.error("❌ Failed to withdraw funds:", err);
+    throw err;
   }
 };

@@ -40,6 +40,8 @@ import {
 
 // App.css remains for any custom styles
 import "./Dashboard.css";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 
 
 
@@ -437,6 +439,7 @@ function Dashboard() {
       <div className="flex-1 lg:ml-64">
         <main className="p-4 lg:p-8 pb-20 lg:pb-8">{renderTabContent()}</main>
       </div>
+       <ToastContainer position="top-right" autoClose={5000} />
     </div>
   );
 }

@@ -6,6 +6,8 @@ const userdetails = new Schema({
     role:{type:String,required:true}, 
     tokens: { type: Number, default: 0 },
     tokenProvided: { type: Boolean, default: false },
+    yieldTokenRequested: { type: Boolean, default: false },
+    yieldTokenRequestAmount: { type: Number, default: 0 },
 });
 const User = model ('UserDetails',userdetails)
  

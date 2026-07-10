@@ -43,7 +43,10 @@ userauth.post("/login", async (req, res) => {
   try {
     console.log("------LogIn Page ------");
     const { userid,password } = req.body;
-    const result = await User.findOne({ userid });
+    // const result = await User.findOne({ userid });
+    const result = await User.findOne({
+    userid: { $regex: new RegExp("^" + userid + "$", "i") }
+});
 
     if (!result) {
       res.status(400).send("Enter valid Username");

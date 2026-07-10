@@ -22,15 +22,31 @@ import {
   checkVotingPower,
   createProposal,
   fetchProposals,
+  fetchProposalsFromDB,
   castVote,
   queueProposal,
   executeProposal,
   getAgroData,
+  createMarketplaceUnit,
+  mintYieldToken,
 } from "../../Context";
 
 import { ToastContainer, toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { ethers } from "ethers";
+
+const ADDRESS_TO_NAME = {
+  "0x64613ecB8ec473b5c258A896f987469e54f608C6": "Admin",
+  "0x89713757BC39b9Eb0fDA5da2978C45E86dbE2EE1": "Developer",
+  "0xc1C143084AC4E2C11CD8Db67D029F6dda3f2dDde": "Advisor",
+  "0x9fEe857c9D2649Fd2985ed2F1880A5EcC0aC096c": "KBA",
+  "0x5fEDD78D828038cC0a7d99c2fa836bD0e2Ab8c20": "DUK",
+};
+
+const getDisplayName = (address) => {
+  if (!address) return "Unknown";
+  return ADDRESS_TO_NAME[address] || address; // fall back to raw address if unknown
+};
 
 const getRoleIcon = (role) => {
   switch (role) {
@@ -106,9 +122,8 @@ const VotingProgress = ({ votesFor, votesAgainst, totalVotes, quorum }) => {
         </div>
         <div className="w-full bg-gray-200 rounded-full h-1.5">
           <div
-            className={`h-1.5 rounded-full transition-all duration-300 ${
-              quorumPercentage >= 100 ? "bg-green-500" : "bg-yellow-500"
-            }`}
+            className={`h-1.5 rounded-full transition-all duration-300 ${quorumPercentage >= 100 ? "bg-green-500" : "bg-yellow-500"
+              }`}
             style={{ width: `${Math.min(quorumPercentage, 100)}%` }}
           ></div>
         </div>
@@ -156,24 +171,24 @@ const ProposalStatusBar = ({ status }) => {
           index === 2 && isDefeated
             ? "#ef4444" // red for defeated
             : isCompleted || isActive
-            ? "#22c55e" // green
-            : "#d1d5db"; // gray
+              ? "#22c55e" // green
+              : "#d1d5db"; // gray
 
         const borderColor =
           index === 2 && isDefeated && isActive
             ? "border-red-700"
             : isActive
-            ? "border-green-700"
-            : "border-transparent";
+              ? "border-green-700"
+              : "border-transparent";
 
         const textColor =
           index === 2 && isDefeated
             ? "#dc2626"
             : isCompleted
-            ? "#16a34a"
-            : isActive
-            ? "#111827"
-            : "#6b7280";
+              ? "#16a34a"
+              : isActive
+                ? "#111827"
+                : "#6b7280";
 
         return (
           <div
@@ -214,8 +229,8 @@ const ProposalStatusBar = ({ status }) => {
               {index === 2 && isDefeated
                 ? "✖"
                 : isCompleted || isActive
-                ? "✔"
-                : ""}
+                  ? "✔"
+                  : ""}
             </motion.div>
 
             {/* Step Label */}
@@ -242,7 +257,7 @@ const ProposalStatusBar = ({ status }) => {
 
 const ProposalCard = ({ proposal, userRole, onVote }) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const [hasVoted, setHasVoted] = useState(false);
+  const [hasVoted, setHasVoted] = useState(proposal.hasVoted || false);
   const [showModal, setShowModal] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -257,17 +272,32 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
     }
 
     try {
+      // Step 1: create the unit on-chain first
+      const unitId = await createMarketplaceUnit(
+        Number(formData.noOfShares),
+        Number(formData.valuePerShare),
+        proposal.proposer
+      );
+      toast.success(`✅ Marketplace unit created on-chain! Unit ID: ${unitId}`);
+
+      // Step 2: save a reference to it in the backend for fast listing
       const res = await fetch(`http://localhost:8000/marketplace/add`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          unitId,
           proposalId: proposal.id,
-          noOfShares: formData.noOfShares,
-          valuePerShare: formData.valuePerShare,
+          title: proposal.title,
+          farmerAddress: proposal.proposer,
+          totalShares: Number(formData.noOfShares),
+          pricePerShare: Number(formData.valuePerShare),
+          plant: proposal.proposedChanges?.Plant || "",
+  fishType: proposal.proposedChanges?.["Fish Type"] || "",
+  noOfFish: proposal.proposedChanges?.["Number of Fish"] || 0,
         }),
       });
 
-      if (!res.ok) throw new Error("Failed to send to marketplace");
+      if (!res.ok) throw new Error("Failed to save marketplace unit to backend");
 
       toast.success("Proposal successfully sent to marketplace!");
       setShowModal(false);
@@ -357,7 +387,7 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
 
           <div className="flex items-center text-xs text-gray-500 mt-4">
             <Users size={12} className="mr-1" />
-            <span>Proposed by : {proposal.proposer}</span>
+            <span>Proposed by : {getDisplayName(proposal.proposer)}</span>
           </div>
         </div>
 
@@ -397,7 +427,7 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
               Proposed Changes:
             </h4>
             <div className="bg-white/50 rounded-md p-3 text-sm">
-              {Object.entries(proposal.proposedChanges).map(([key, value]) => (
+              {Object.entries(proposal.proposedChanges || {}).map(([key, value]) => (
                 <div key={key} className="mb-2 last:mb-0">
                   <span className="font-medium capitalize">{key}:</span>
                   {typeof value === "object" ? (
@@ -560,8 +590,7 @@ const ProposalCard = ({ proposal, userRole, onVote }) => {
     </div>
   );
 };
-
-const UserRoleCard = ({ role, votingPower, className = "" }) => {
+const UserRoleCard = ({ role, votingPower, className = "", onDelegate, yieldRequestAmount, setYieldRequestAmount, onRequestYield }) => {
   if (!role) return null;
 
   return (
@@ -590,10 +619,39 @@ const UserRoleCard = ({ role, votingPower, className = "" }) => {
           {votingPower ?? 0} GT
         </span>
       </div>
+
+      {/* Self-delegate button */}
+
+      {/* Self-delegate button */}
+      <button
+        onClick={onDelegate}
+        className="mt-3 w-full text-xs font-medium bg-dao-600 text-white py-1.5 rounded-md hover:bg-dao-700 transition"
+      >
+        Activate My Voting Power
+      </button>
+
+      {/* Request Yield Token — hidden for Admin, since Admin fulfills requests instead */}
+      {role !== "Admin" && (
+        <div className="mt-3 pt-3 border-t border-gray-200 space-y-2">
+          <p className="text-xs font-medium text-gray-600">Request Yield Token</p>
+          <input
+            type="number"
+            placeholder="Amount"
+            value={yieldRequestAmount}
+            onChange={(e) => setYieldRequestAmount(e.target.value)}
+            className="w-full text-xs border border-gray-300 rounded-md px-2 py-1"
+          />
+          <button
+            onClick={onRequestYield}
+            className="w-full text-xs font-medium bg-purple-600 text-white py-1.5 rounded-md hover:bg-purple-700 transition"
+          >
+            Request Yield Token
+          </button>
+        </div>
+      )}
     </div>
   );
 };
-
 const ProposalList = ({ userRole, onVote }) => {
   const [proposals, setProposals] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -615,26 +673,26 @@ const ProposalList = ({ userRole, onVote }) => {
   useEffect(() => {
     const loadProposals = async () => {
       try {
-        const data = await fetchProposals();
+        const data = await fetchProposalsFromDB();
         const mappedProposals = data.map((p) => ({
           ...p,
           status:
             typeof p.status === "number"
               ? [
-                  "created",
-                  "active",
-                  "canceled",
-                  "defeated",
-                  "succeeded",
-                  "queued",
-                  "expired",
-                  "executed",
-                ][p.status] || "unknown"
+                "created",
+                "active",
+                "canceled",
+                "defeated",
+                "succeeded",
+                "queued",
+                "expired",
+                "executed",
+              ][p.status] || "unknown"
               : p.status,
         }));
 
         setProposals(mappedProposals);
-        // console.log(proposals);
+        console.log(proposals);
       } catch (err) {
         setError("Could not load proposals from blockchain");
       } finally {
@@ -642,7 +700,7 @@ const ProposalList = ({ userRole, onVote }) => {
       }
     };
     loadProposals();
-  });
+  }, []);
 
   const activeProposals = proposals.filter((p) => p.status === "active");
   const executedProposals = proposals.filter((p) => p.status === "executed");
@@ -753,7 +811,7 @@ const ProposalList = ({ userRole, onVote }) => {
   );
 };
 
-const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
+const DAOActivityPanel = ({ onVote = () => { }, className = "" }) => {
   const [showModal, setShowModal] = useState(false);
   const [title, setTitle] = useState("");
   const [amount, setAmount] = useState("");
@@ -767,7 +825,9 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
   const [loadingRoles, setLoadingRoles] = useState({});
   const [walletAddress, setWalletAddress] = useState("");
   const [loading, setLoading] = useState(false);
-
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [yieldRequestAmount, setYieldRequestAmount] = useState("");
+  const [pendingYieldRequests, setPendingYieldRequests] = useState([]);
   useEffect(() => {
     const checkAuth = async () => {
       try {
@@ -794,6 +854,7 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
               roles[u.userid] = u.tokenProvided;
             });
             setClickedRoles(roles);
+            fetchPendingYieldRequests();
           }
 
           // ✅ Save wallet address to state
@@ -834,11 +895,11 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
   }, []);
 
   const handleProvideToken = async ({ name, id }) => {
+    if (isProcessing) return; // block if another flow is already running
+    setIsProcessing(true);
     try {
-      //
-      setLoadingRoles((prev) => ({ ...prev, [id]: true })); // start loading
+      setLoadingRoles((prev) => ({ ...prev, [id]: true }));
 
-      //  Ask backend how much token to mint
       const res = await axios.get("http://localhost:8000/fetch-tokenAmount", {
         params: { roleId: id },
         withCredentials: true,
@@ -847,22 +908,18 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
       const { recipientAddress, amount } = res.data;
       console.log("Recipient Address", recipientAddress, "Amount", amount);
 
-      // Mint tokens using your function from Context
+      // await mintTokens(recipientAddress, amount);
+      // toast.success(`✅ ${amount} tokens minted for ${name}`);
+
+      // await delegateTokens(recipientAddress);
+      // toast.success(`✅ ${amount} tokens minted & delegated to ${name}`);
+
+      // const { votes } = await checkVotingPower(recipientAddress);
+      // toast.success(
+      //   `${amount} tokens minted & delegated. Voting power: ${votes}`
+      // );
       await mintTokens(recipientAddress, amount);
-
-      toast.success(`✅ ${amount} tokens minted for ${name}`);
-
-      // Delegate voting power to the recipient
-      await delegateTokens(recipientAddress);
-
-      toast.success(`✅ ${amount} tokens minted & delegated to ${name}`);
-
-      // ✅ Check delegation result
-      const { votes, delegatee } = await checkVotingPower(recipientAddress);
-
-      toast.success(
-        `${amount} tokens minted & delegated. Voting power: ${votes}, Delegatee: ${delegatee}`
-      );
+      toast.success(`✅ ${amount} tokens minted for ${name}. They need to delegate their own votes to activate voting power.`);
 
       await axios.post(
         "http://localhost:8000/update-token-status",
@@ -874,35 +931,89 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
       toast.success(`✅ Token status updated in backend`);
     } catch (err) {
       console.error("Error providing token:", err);
-      toast.error(`Something went wrong while providing token   `);
+      toast.error(`Something went wrong while providing token`);
     } finally {
-      setLoadingRoles((prev) => ({ ...prev, [id]: false })); // stop loading
+      setLoadingRoles((prev) => ({ ...prev, [id]: false }));
+      setIsProcessing(false); // 👈 unlock for the next click
     }
   };
 
   const handleProvideFiveToken = async ({ name, id }) => {
+    if (isProcessing) return;
+    setIsProcessing(true);
     try {
       // Mint 5 tokens directly for the given role ID
       const recipientAddress = id;
       const amount = 5;
 
       await mintTokens(recipientAddress, amount);
-      toast.success(`✅ ${amount} tokens minted for ${name}`);
-
-      await delegateTokens(recipientAddress);
-      toast.success(`✅ 5 tokens minted & delegated to ${name}`);
-
-      // ✅ Check delegation result
-      const { votes, delegatee } = await checkVotingPower(recipientAddress);
-
-      toast.success(
-        `${amount} tokens minted & delegated. Voting power: ${votes}, Delegatee: ${delegatee}`
-      );
+      toast.success(`✅ ${amount} tokens minted for ${name}. They need to delegate their own votes to activate voting power.`);
     } catch (err) {
       console.error("Error providing 5 tokens:", err);
       toast.error("Something went wrong while providing 5 tokens");
     } finally {
-      setLoadingRoles((prev) => ({ ...prev, [id]: false })); // stop loading
+      setLoadingRoles((prev) => ({ ...prev, [id]: false }));
+      setIsProcessing(false);
+    }
+  };
+
+  const handleSelfDelegate = async () => {          // 👈 NEW — paste this whole block
+    try {
+      await delegateTokens(walletAddress);
+      const { votes } = await checkVotingPower(walletAddress);
+      setVotingPower(ethers.formatUnits(votes, 18));
+      toast.success(`✅ Your votes are now active! Voting power: ${ethers.formatUnits(votes, 18)}`);
+    } catch (err) {
+      console.error("Self-delegate failed:", err);
+      toast.error("Failed to delegate your votes. Please try again.");
+    }
+  };
+
+  const handleRequestYieldToken = async () => {
+    if (!yieldRequestAmount || Number(yieldRequestAmount) <= 0) {
+      toast.error("Enter a valid amount");
+      return;
+    }
+    try {
+      await axios.post(
+        "http://localhost:8000/yield-token/request",
+        { roleId: walletAddress, amount: Number(yieldRequestAmount) },
+        { withCredentials: true }
+      );
+      toast.success(`✅ Requested ${yieldRequestAmount} YieldToken. Waiting for Admin to approve.`);
+      setYieldRequestAmount("");
+    } catch (err) {
+      console.error("Error requesting YieldToken:", err);
+      toast.error("Failed to submit request");
+    }
+  };
+
+  const fetchPendingYieldRequests = async () => {
+    try {
+      const res = await axios.get("http://localhost:8000/yield-token/pending-requests", {
+        withCredentials: true,
+      });
+      setPendingYieldRequests(res.data);
+    } catch (err) {
+      console.error("Error fetching pending yield requests:", err);
+    }
+  };
+
+  const handleProvideYieldToken = async (request) => {
+    try {
+      await mintYieldToken(request.userid, request.yieldTokenRequestAmount);
+      toast.success(`✅ Provided ${request.yieldTokenRequestAmount} YieldToken to ${request.role}`);
+
+      await axios.post(
+        "http://localhost:8000/yield-token/fulfill",
+        { roleId: request.userid },
+        { withCredentials: true }
+      );
+
+      fetchPendingYieldRequests(); // refresh the list
+    } catch (err) {
+      console.error("Error providing YieldToken:", err);
+      toast.error("Failed to provide YieldToken");
     }
   };
 
@@ -915,16 +1026,26 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
           DAO Governance
         </h2>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setShowModal(true)}
-            className="inline-flex items-center gap-2 bg-[#4c8a70] hover:bg-[#114F11] text-white font-medium px-5 py-2 rounded-lg shadow-md hover:from-indigo-600 hover:to-purple-700 transition duration-300"
-          >
-            <Vote size={18} className="text-white" />
-            New Proposal
-          </button>
+          <div className="flex items-center gap-2">
+          {userRole === "Developer" && (
+            <button
+              onClick={() => setShowModal(true)}
+              className="inline-flex items-center gap-2 bg-[#4c8a70] hover:bg-[#114F11] text-white font-medium px-5 py-2 rounded-lg shadow-md hover:from-indigo-600 hover:to-purple-700 transition duration-300"
+            >
+              <Vote size={18} className="text-white" />
+              New Proposal
+            </button>
+          )}
 
-          <UserRoleCard role={userRole ?? "Guest"} votingPower={votingPower} />
+
+          <UserRoleCard
+            role={userRole ?? "Guest"}
+            votingPower={votingPower}
+            onDelegate={handleSelfDelegate}
+            yieldRequestAmount={yieldRequestAmount}
+            setYieldRequestAmount={setYieldRequestAmount}
+            onRequestYield={handleRequestYieldToken}
+          />
         </div>
       </div>
 
@@ -949,7 +1070,7 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
                   return;
                 }
                 try {
-                  const proposalId = await createProposal(
+                  const { proposalId, targets, values, calldatas } = await createProposal(
                     plant,
                     fishType,
                     noOfFish,
@@ -959,9 +1080,24 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
                   );
                   toast.success(`Proposal stored on-chain! ID: ${proposalId}`);
 
-                  const newProposal = await res.json();
-                  console.log("✅ Proposal Created:", newProposal);
-                  toast.success("✅ Proposal Created:", newProposal);
+                  // Save it to the backend too, so we don't have to scan the blockchain to list it
+                  try {
+                    await axios.post("http://localhost:8000/proposals/add", {
+                      id: proposalId,
+                      title,
+                      amount: Number(amount),
+                      plant,
+                      fishType,
+                      noOfFish: Number(noOfFish),
+                      proposer: walletAddress,
+                      targets,
+                      values,
+                      calldatas,
+                    });
+                  } catch (dbErr) {
+                    console.error("⚠️ Proposal created on-chain but failed to save to backend:", dbErr);
+                    toast.error("Proposal created on-chain, but list may not update until refresh.");
+                  }
 
                   // reset form
                   setTitle("");
@@ -1051,11 +1187,10 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
                   type="button"
                   onClick={() => setShowModal(false)}
                   disabled={loading}
-                  className={`px-4 py-2 rounded min-w-[90px] transition-colors duration-200 ${
-                    loading
+                  className={`px-4 py-2 rounded min-w-[90px] transition-colors duration-200 ${loading
                       ? "bg-gray-300 text-gray-500 cursor-not-allowed"
                       : "bg-gray-400 hover:bg-gray-500 text-white"
-                  }`}
+                    }`}
                 >
                   Cancel
                 </button>
@@ -1063,11 +1198,10 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
                 <button
                   type="submit"
                   disabled={loading}
-                  className={`px-4 py-2 rounded flex items-center justify-center min-w-[120px] transition-colors duration-200 ${
-                    loading
+                  className={`px-4 py-2 rounded flex items-center justify-center min-w-[120px] transition-colors duration-200 ${loading
                       ? "bg-green-400 cursor-not-allowed"
                       : "bg-green-700 hover:bg-green-800"
-                  } text-white`}
+                    } text-white`}
                 >
                   {loading ? (
                     <>
@@ -1114,11 +1248,11 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
             {[
               {
                 name: "Developer",
-                id: "0x29cd7e04879a4d1bf04dd430721430d82d8a9b8b",
+                id: "0x89713757BC39b9Eb0fDA5da2978C45E86dbE2EE1",
               },
-              { name: "Advisor", id: "03" },
-              { name: "KBA", id: "04" },
-              { name: "DUK", id: "05" },
+              { name: "Advisor", id: "0xc1C143084AC4E2C11CD8Db67D029F6dda3f2dDde" },
+              { name: "KBA", id: "0x9fEe857c9D2649Fd2985ed2F1880A5EcC0aC096c" },
+              { name: "DUK", id: "0x5fEDD78D828038cC0a7d99c2fa836bD0e2Ab8c20" },
             ].map(({ name, id }) => (
               <div
                 key={name}
@@ -1130,12 +1264,12 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
                 {!clickedRoles[id] ? (
                   <button
                     onClick={() => handleProvideToken({ name, id })}
-                    disabled={loadingRoles[id]}
-                    className={`px-4 py-1.5 text-xs font-medium rounded-lg text-white transition ${
-                      loadingRoles[id]
+                    // disabled={loadingRoles[id]}
+                    disabled={loadingRoles[id] || isProcessing}
+                    className={`px-4 py-1.5 text-xs font-medium rounded-lg text-white transition ${loadingRoles[id]
                         ? "bg-gray-400 cursor-not-allowed"
                         : "bg-green-500 hover:bg-green-600"
-                    }`}
+                      }`}
                   >
                     {loadingRoles[id] ? (
                       <svg
@@ -1165,7 +1299,11 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
                 ) : (
                   <button
                     onClick={() => handleProvideFiveToken({ name, id })}
-                    className="bg-purple-500 hover:bg-purple-600 px-4 py-1.5 text-xs font-medium rounded-lg text-white transition"
+                    disabled={isProcessing}
+                    className={`px-4 py-1.5 text-xs font-medium rounded-lg text-white transition ${isProcessing
+                        ? "bg-gray-400 cursor-not-allowed"
+                        : "bg-purple-500 hover:bg-purple-600"
+                      }`}
                   >
                     Provide 5 Governance Token
                   </button>
@@ -1176,14 +1314,36 @@ const DAOActivityPanel = ({ onVote = () => {}, className = "" }) => {
         </div>
       )}
 
+      {userRole === "Admin" && pendingYieldRequests.length > 0 && (
+        <div className="bg-white border border-gray-300 rounded-xl p-6 shadow-xl">
+          <h3 className="text-lg font-semibold text-gray-800 mb-6">
+            Pending Yield Token Requests
+          </h3>
+          <div className="grid gap-4">
+            {pendingYieldRequests.map((request) => (
+              <div
+                key={request.userid}
+                className="flex items-center justify-between bg-gray-50 p-3 rounded-lg shadow-sm hover:shadow-md transition"
+              >
+                <span className="text-sm font-medium text-gray-700">
+                  {request.role} — requested {request.yieldTokenRequestAmount} YT
+                </span>
+                <button
+                  onClick={() => handleProvideYieldToken(request)}
+                  className="bg-purple-500 hover:bg-purple-600 px-4 py-1.5 text-xs font-medium rounded-lg text-white transition"
+                >
+                  Provide
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      
       {/* Proposals  */}
       <ProposalList userRole={userRole} onVote={onVote} />
 
-      {/* Toast container  */}
-      <div style={{ padding: "20px" }}>
-        {/* Toast container must be included once in your app */}
-        <ToastContainer position="top-right" autoClose={5000} />
-      </div>
+      
     </div>
   );
 };

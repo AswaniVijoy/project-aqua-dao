@@ -13,6 +13,9 @@ const proposalSchema = new mongoose.Schema({
   votesAgainst: { type: Number, default: 0 },
   totalVotes: { type: Number, default: 0 },
   quorum: { type: Number, default: 10 },
+  targets: { type: [String], default: [] },      
+  values: { type: [String], default: [] },       
+  calldatas: { type: [String], default: [] },
   createdAt: { type: Date, default: Date.now }
 });
 
